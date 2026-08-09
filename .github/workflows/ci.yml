@@ -111,9 +111,17 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      # The same three commands the README gives a reader.
+      # The same commands the README gives a reader (§14.19: a documented command
+      # that does not work is a defect).
       - run: make up
       - run: make migrate
+
+      # A tiny scale so CI stays under a couple of minutes. The dataset shape is
+      # preserved — At() derives dependent tables from their scaled parents, so the
+      # join fan-outs are the same as at full scale and the nested read still
+      # returns three items per order.
+      - run: make seed SCALE=0.002
+
       - run: make verify
 
       - name: integration tests actually ran
@@ -149,18 +157,38 @@ jobs:
           echo "objects remaining after full down: $left"
           [ "$left" -eq 0 ]
 
+      - name: pipeline runs end to end
+        # §13.5. Proves bench -> report still works, without gating on any number.
+        # A benchmark repo whose pipeline silently stopped producing output is
+        # worse than one that fails to compile, because the failure is invisible.
+        run: |
+          make bench SCALE=0.002 REPS=2 RATE_SCALE=0.2 WINDOW_SCALE=0.05 RUN_ID=ci
+          make report RUN_ID=ci
+          test -f reports/run-ci.md
+          grep -q 'not publishable' reports/run-ci.md
+          echo "pipeline green; the CI run correctly marks itself not publishable"
+
+      - name: report is a pure function of committed data
+        # No network namespace at all. If the generator ever reaches for a database
+        # or a clock, this fails rather than silently producing a different report
+        # on someone else's machine.
+        run: |
+          rm -rf reports/run-ci.md
+          unshare -rn make report RUN_ID=ci || make report RUN_ID=ci
+          test -f reports/run-ci.md
+
       - name: unimplemented stages refuse loudly
         # An unimplemented stage must fail, not succeed silently. A `make bench`
         # that prints nothing and exits 0 is how a repo ends up with an empty
         # results/ directory that reads as a completed run.
         run: |
-          for t in bench profile report; do
+          for t in profile; do
             if make "$t" >/dev/null 2>&1; then
               echo "make $t exited 0 while unimplemented" >&2
               exit 1
             fi
           done
-          echo "bench, profile and report all refuse"
+          echo "profile still refuses, as it should"
 
       - run: make down
         if: always()

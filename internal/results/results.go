@@ -8,12 +8,15 @@
 package results
 
 import (
+	"compress/gzip"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/srkyaganti/db-lt/internal/stats"
@@ -155,8 +158,12 @@ func Open(root, runID string) (*Dir, error) {
 // A file recording 412 errors is data.
 func (d *Dir) WriteSample(s Sample) error {
 	s.SchemaVersion = SchemaVersion
-	name := fmt.Sprintf("%s-%s-rep%02d.json", s.Label, s.Suite, s.Rep)
-	return writeJSON(filepath.Join(d.Path, "samples", name), s)
+	// Gzipped on write, so what a fresh run produces is byte-for-byte the form
+	// that ships. About 4 MB per 560-window run instead of 14 MB, and gzip rather
+	// than downsampling — downsampled data cannot reproduce the published
+	// percentiles, which is the only reason to commit the arrays at all.
+	name := fmt.Sprintf("%s-%s-rep%02d.json.gz", s.Label, s.Suite, s.Rep)
+	return writeJSONGz(filepath.Join(d.Path, "samples", name), s)
 }
 
 func (d *Dir) WriteEnv(e *Env) error {
@@ -173,16 +180,17 @@ func LoadAll(dir string) ([]Sample, error) {
 	}
 	var out []Sample
 	for _, e := range entries {
-		if e.IsDir() || filepath.Ext(e.Name()) != ".json" {
+		name := e.Name()
+		if e.IsDir() || !(strings.HasSuffix(name, ".json") || strings.HasSuffix(name, ".json.gz")) {
 			continue
 		}
-		b, err := os.ReadFile(filepath.Join(dir, "samples", e.Name()))
+		b, err := readMaybeGzip(filepath.Join(dir, "samples", name))
 		if err != nil {
 			return nil, err
 		}
 		var s Sample
 		if err := json.Unmarshal(b, &s); err != nil {
-			return nil, fmt.Errorf("%s: %w", e.Name(), err)
+			return nil, fmt.Errorf("%s: %w", name, err)
 		}
 		out = append(out, s)
 	}
@@ -210,10 +218,53 @@ func LoadEnv(dir string) (*Env, error) {
 	return &e, nil
 }
 
+// readMaybeGzip transparently handles both forms.
+//
+// Raw sample arrays are gzipped before committing — 14 MB becomes about 2 MB —
+// and they are gzipped rather than downsampled. Downsampling would make the
+// committed data unable to reproduce the published percentiles, which is the one
+// thing the arrays exist for.
+func readMaybeGzip(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	if !strings.HasSuffix(path, ".gz") {
+		return io.ReadAll(f)
+	}
+	zr, err := gzip.NewReader(f)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	defer zr.Close()
+	return io.ReadAll(zr)
+}
+
 func writeJSON(path string, v any) error {
 	b, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
 	}
 	return os.WriteFile(path, append(b, '\n'), 0o644)
+}
+
+func writeJSONGz(path string, v any) error {
+	b, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return err
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	zw, err := gzip.NewWriterLevel(f, gzip.BestCompression)
+	if err != nil {
+		return err
+	}
+	if _, err := zw.Write(append(b, '\n')); err != nil {
+		return err
+	}
+	return zw.Close()
 }
