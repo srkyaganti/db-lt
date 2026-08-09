@@ -1,0 +1,23 @@
+-- Reverse order of 0005_constraints.up.sql.
+ALTER TABLE reviews DROP CONSTRAINT IF EXISTS fk_reviews_order_item;
+ALTER TABLE reviews DROP CONSTRAINT IF EXISTS fk_reviews_customer;
+ALTER TABLE reviews DROP CONSTRAINT IF EXISTS fk_reviews_product;
+ALTER TABLE shipments DROP CONSTRAINT IF EXISTS fk_shipments_warehouse;
+ALTER TABLE shipments DROP CONSTRAINT IF EXISTS fk_shipments_order;
+ALTER TABLE payments DROP CONSTRAINT IF EXISTS fk_payments_order;
+ALTER TABLE order_items DROP CONSTRAINT IF EXISTS fk_order_items_product;
+ALTER TABLE order_items DROP CONSTRAINT IF EXISTS fk_order_items_variant;
+ALTER TABLE order_items DROP CONSTRAINT IF EXISTS fk_order_items_order;
+ALTER TABLE orders DROP CONSTRAINT IF EXISTS fk_orders_coupon;
+ALTER TABLE orders DROP CONSTRAINT IF EXISTS fk_orders_shipping_address;
+ALTER TABLE orders DROP CONSTRAINT IF EXISTS fk_orders_billing_address;
+ALTER TABLE orders DROP CONSTRAINT IF EXISTS fk_orders_customer;
+ALTER TABLE inventory_movements DROP CONSTRAINT IF EXISTS fk_moves_order;
+ALTER TABLE inventory_movements DROP CONSTRAINT IF EXISTS fk_moves_warehouse;
+ALTER TABLE inventory_movements DROP CONSTRAINT IF EXISTS fk_moves_variant;
+ALTER TABLE inventory DROP CONSTRAINT IF EXISTS fk_inventory_warehouse;
+ALTER TABLE inventory DROP CONSTRAINT IF EXISTS fk_inventory_variant;
+ALTER TABLE product_variants DROP CONSTRAINT IF EXISTS fk_variants_product;
+ALTER TABLE products DROP CONSTRAINT IF EXISTS fk_products_category;
+ALTER TABLE products DROP CONSTRAINT IF EXISTS fk_products_vendor;
+ALTER TABLE addresses DROP CONSTRAINT IF EXISTS fk_addresses_customer;
