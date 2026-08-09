@@ -2,7 +2,7 @@
 
 Subsystem design. Sibling subsystems (harness/runner, stats, infra/Terraform, report generator, seed loader) are referenced by the interfaces they must honour, not designed here.
 
-Reference-repo defects this design is written against (all verified in `/Users/srikaryaganti/workspaces/pred/pgx-sqlc-vs-gorm/`, all §14 hits): `internal/bench/runner.go:80-81` swaps allocs/bytes; `runner.go:41,58` shares one `*rand.Rand`; `runner.go:42-44` warm-up is single-threaded *and* mutating (S4/S5 write); `internal/bench/cmd.go:90` `continue`s on error; `internal/bench/suites.go:113` matches `"no rows in result set"` literally; no pool configuration exists anywhere; `internal/db/sqlc/store.go:52-57` pays a `big.Rat` conversion per parameter that GORM does not (§14.4, and it is inside the timed window); `stats.go:48` and `runner.go:85` define throughput two different ways; `suites.go:170` hardcodes ID ranges to seed sizes; five of six `C*` suites call `.Raw()` on the GORM side.
+Reference-repo defects this design is written against (all verified in `the private reference harness`, all §14 hits): `internal/bench/runner.go:80-81` swaps allocs/bytes; `runner.go:41,58` shares one `*rand.Rand`; `runner.go:42-44` warm-up is single-threaded *and* mutating (S4/S5 write); `internal/bench/cmd.go:90` `continue`s on error; `internal/bench/suites.go:113` matches `"no rows in result set"` literally; no pool configuration exists anywhere; `internal/db/sqlc/store.go:52-57` pays a `big.Rat` conversion per parameter that GORM does not (§14.4, and it is inside the timed window); `stats.go:48` and `runner.go:85` define throughput two different ways; `suites.go:170` hardcodes ID ranges to seed sizes; five of six `C*` suites call `.Raw()` on the GORM side.
 
 ---
 

@@ -1,7 +1,7 @@
 # db-lt — build plan
 
 **Module:** `github.com/srkyaganti/db-lt` · **Go 1.26** · **Postgres 17.5** · Apache-2.0 code, CC-BY-4.0 data
-**Governing document:** `BENCHMARK-STANDARD.md` (binding). Every deviation is recorded in §20 and in `env.json.deviations[]`.
+**Governing document:** `docs/METHODOLOGY.md` (binding). Every deviation is recorded in §20 and in `env.json.deviations[]`.
 
 This plan merges six critiqued subsystem designs. Every critique patch is applied. Six patch items were overridden as clearly wrong; each is flagged inline with `[PATCH OVERRIDDEN]` and one line of reason. Every cross-subsystem contradiction is resolved once, in §2 (types), §7 (pools), §10 (timing boundary), §11 (capture), §15 (tiers), and stated nowhere else.
 

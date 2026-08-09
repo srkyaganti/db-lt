@@ -497,7 +497,7 @@ docs/images/             flame-*.png, trace-*.png, before/after pairs
 ### D.1 `METHODOLOGY.md` — exactly what is cut and added
 
 **Cut** (with the reason, stated in a `<!-- -->` at the top of the file so the next repo's copy is easy):
-- The header block naming `srikar@pred.app` and referencing `BLOG-RESEARCH-PROGRAM.md` → replaced by `srkyaganti@gmail.com` and a link to the post.
+- The header block naming `srkyaganti@gmail.com` and referencing `the private programme plan` → replaced by `srkyaganti@gmail.com` and a link to the post.
 - Every mention of the other program repos (`pm-venue-lab`, `orderbook-lt`, `nats-kafka-lt`) and the "consistency is the branding" framing.
 - §2's program-wide layout rationale → a 12-line repo map of this repo.
 - §6's `bench-infra` module internals and broker topology (3 brokers + 1 client, `c7gn`) — not applicable; the pinning non-negotiables stay.
@@ -776,4 +776,4 @@ And the meta-correction, one line: *announcing four findings before running the 
 
 ## Files this subsystem owns
 
-`/Users/srikaryaganti/workspaces/personal/blog/BENCHMARK-STANDARD.md` is the governing document; the design above satisfies §§2, 3, 10, 11, 12, 13, 15 and every entry in §14 that touches a reader-facing artifact — specifically §14.1 (assertion in `report.Load`), §14.8 (`error_classes` keyed by SQLSTATE), §14.11/12 (raw arrays committed), §14.17 (`check-no-binaries.sh`), §14.18 (`summary.json` unread), §14.19 (`run-doc-commands.sh`), §14.20 (`stmts/op` derived), and the three framing bullets (README §C.3, T8's shared-SQL disclosure, the automatic noise-floor annotation that puts the caveat in the same cell as the number).
+`docs/METHODOLOGY.md` is the governing document; the design above satisfies §§2, 3, 10, 11, 12, 13, 15 and every entry in §14 that touches a reader-facing artifact — specifically §14.1 (assertion in `report.Load`), §14.8 (`error_classes` keyed by SQLSTATE), §14.11/12 (raw arrays committed), §14.17 (`check-no-binaries.sh`), §14.18 (`summary.json` unread), §14.19 (`run-doc-commands.sh`), §14.20 (`stmts/op` derived), and the three framing bullets (README §C.3, T8's shared-SQL disclosure, the automatic noise-floor annotation that puts the caveat in the same cell as the number).

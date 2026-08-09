@@ -24,7 +24,7 @@ against. The specification is `docs/METHODOLOGY.md`.
 | `03-harness.md` | The runner, the timing boundary, statistics and the A/A noise floor, continuous capture, profiling |
 | `04-infra.md` | Terraform, both tiers, secrets, cost, the run lifecycle |
 | `05-reporting-ci.md` | The report generator, chart specifications, README, CI |
-| `06-adversarial.md` | The threat model — `BENCHMARK-STANDARD.md` §14 item by item, the failure modes §14 does not cover, and the ranked list of what is most likely to sink the result |
+| `06-adversarial.md` | The threat model — `docs/METHODOLOGY.md` §14 item by item, the failure modes §14 does not cover, and the ranked list of what is most likely to sink the result |
 
 ## How they were produced
 

@@ -1,0 +1,166 @@
+name: ci
+
+# BENCHMARK-STANDARD §13. Build, vet, race, correctness, pipeline health — plus a
+# tidy diff and a generated-file freshness check.
+#
+# Nothing here gates on a number, and that is deliberate rather than lazy. Hosted
+# runners are far too noisy for performance regression detection, and a build that
+# goes red from runner noise trains you to ignore CI — at which point the checks
+# that do matter stop being read. A benchmark repo that stopped compiling is worse
+# than no repo at all; that is what this protects.
+#
+# The correctness job drives the same `make` targets the README tells a reader to
+# run (§14.19: documented commands that do not work are a defect). It starts
+# PostgreSQL through scripts/pg-up.sh rather than a `services:` block, because the
+# service-container syntax cannot pass `-c shared_preload_libraries=...` and
+# 0001_extensions.up.sql would then fail on CREATE EXTENSION pg_stat_statements —
+# which is the SQL-equivalence gate, not decoration, so skipping it is not an
+# option.
+
+on:
+  push:
+    branches: ["main", "ladder/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build, vet, gofmt, tidy, hygiene
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - run: go build ./...
+      - run: go vet ./...
+
+      - name: gofmt
+        run: |
+          out=$(gofmt -l $(git ls-files '*.go'))
+          if [ -n "$out" ]; then echo "gofmt needed:"; echo "$out"; exit 1; fi
+
+      - name: go mod tidy is a no-op
+        run: |
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum
+
+      - name: no load-bearing dependency marked // indirect
+        # A direct dependency left marked indirect reads as carelessness in a repo
+        # whose entire claim is rigour.
+        run: |
+          if grep -nE '^\s+[^ ]+ v[^ ]+ // indirect' go.mod | grep -qE 'pgx|gorm|sqlx|bun|yaml\.v3'; then
+            echo "a load-bearing dependency is marked // indirect; run go mod tidy" >&2
+            exit 1
+          fi
+
+      - name: no compiled binaries committed
+        # §14.17. The pre-commit hook catches this locally; CI catches anyone who
+        # bypassed it or pushed from another machine.
+        run: |
+          found=0
+          for f in $(git ls-files); do
+            if file "$f" | grep -qE 'Mach-O|ELF [0-9]+-bit .* (executable|shared object)'; then
+              echo "committed binary: $f"; found=1
+            fi
+          done
+          [ "$found" -eq 0 ]
+
+      - name: no numeric thresholds anywhere in CI
+        # A tripwire, not a policy document. If a future workflow starts asserting
+        # a latency or throughput bound, this fails and forces the conversation.
+        run: |
+          if grep -rnE '(p50|p99|latency|ns_per_op|throughput)[^|]*(-lt |-gt |<|>)' .github/workflows/; then
+            echo "CI must never gate on a measured number" >&2
+            exit 1
+          fi
+          echo "no numeric gates"
+
+      - name: shell scripts parse
+        run: for f in scripts/*.sh .githooks/*; do bash -n "$f" || sh -n "$f"; done
+
+  race:
+    name: race detector
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+      # Not optional in a repo full of concurrent workers. The private harness
+      # this replaces shared one *rand.Rand across every goroutine — a data race,
+      # and the reason its -seed flag did not reproduce.
+      - run: go test -race -count=1 ./...
+
+  verify:
+    name: correctness gates
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # The same three commands the README gives a reader.
+      - run: make up
+      - run: make migrate
+      - run: make verify
+
+      - name: integration tests actually ran
+        # A skipped test is not a pass. Without DBLT_TEST_DSN the drift gates skip
+        # silently and the green tick would mean nothing.
+        env:
+          DBLT_TEST_DSN: postgres://dblt:dblt@localhost:55432/dblt?sslmode=disable
+        run: |
+          out=$(go test -tags integration -count=1 -v -run 'TestEnumsMatchDatabase' ./internal/domain/ 2>&1)
+          echo "$out" | tail -5
+          if echo "$out" | grep -q 'SKIP'; then
+            echo "drift gate skipped — DBLT_TEST_DSN is not reaching the test" >&2
+            exit 1
+          fi
+          if ! echo "$out" | grep -q 'PASS'; then
+            echo "drift gate did not report PASS" >&2
+            exit 1
+          fi
+
+      - name: migrations unwind cleanly
+        # A down migration nobody runs is a down migration that does not work.
+        run: |
+          docker exec -i dblt-pg psql -U dblt -d postgres -v ON_ERROR_STOP=1 -q \
+            -c 'DROP DATABASE IF EXISTS dblt_downtest' -c 'CREATE DATABASE dblt_downtest'
+          for f in $(ls migrations/*.up.sql | sort); do
+            docker exec -i dblt-pg psql -U dblt -d dblt_downtest -v ON_ERROR_STOP=1 -q < "$f"
+          done
+          for f in $(ls migrations/*.down.sql | sort -r); do
+            docker exec -i dblt-pg psql -U dblt -d dblt_downtest -v ON_ERROR_STOP=1 -q < "$f"
+          done
+          left=$(docker exec -i dblt-pg psql -U dblt -d dblt_downtest -tAc \
+            "select count(*) from pg_class where relnamespace='public'::regnamespace")
+          echo "objects remaining after full down: $left"
+          [ "$left" -eq 0 ]
+
+      - name: unimplemented stages refuse loudly
+        # An unimplemented stage must fail, not succeed silently. A `make bench`
+        # that prints nothing and exits 0 is how a repo ends up with an empty
+        # results/ directory that reads as a completed run.
+        run: |
+          for t in bench profile report; do
+            if make "$t" >/dev/null 2>&1; then
+              echo "make $t exited 0 while unimplemented" >&2
+              exit 1
+            fi
+          done
+          echo "bench, profile and report all refuse"
+
+      - run: make down
+        if: always()

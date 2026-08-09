@@ -1222,7 +1222,7 @@ Listed explicitly so nothing is assumed:
 
 ## Files this subsystem owns
 
-- `/Users/srikaryaganti/workspaces/personal/blog/` — no files written; this is the design only.
+- `` — no files written; this is the design only.
 - Target repo paths (to be created in `db-lt`): `infra/{versions,providers,backend,variables,locals,network,main,s3,guardrails,outputs}.tf`, `infra/bootstrap/main.tf`, `infra/modules/bench-host/{main,variables,outputs}.tf` + `user-data.sh.tftpl` + `MODULE.sha256`, `infra/modules/bench-rds/{main,variables,outputs}.tf`, `infra/params/{postgres17.params,unmatchable.txt}`, `infra/envs/{tier-l,tier-c,x86-control}.tfvars`, `infra/tierl/{docker-compose.yml,pg_hba.conf}`, `infra/pricing/us-east-1.json`, `infra/runs/`, `scripts/{preflight.sh,wait-ssm.sh,assert-host.sh,gen-tierl-conf.sh,gen-tierl-tls.sh,migrate.sh,reset-db.sh,postcell-gates.sh,guard-artifacts-committed.sh,pg-session.sh,pg-stat-statements-dump.sh,ceiling.sh}`, `cmd/{dblt-verify,dblt-budget,dblt-journal,dblt-env,dblt-cost,rttprobe}/main.go`, `Makefile`, `docs/RUNBOOK.md`.
 
 ## The five things most likely to be attacked, and where each is answered

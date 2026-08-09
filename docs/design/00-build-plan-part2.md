@@ -1708,7 +1708,7 @@ The block between the markers is written by `report-generator -readme` from `res
 
 | File | Contents |
 |---|---|
-| `METHODOLOGY.md` | Trimmed `BENCHMARK-STANDARD`. **Cut** (with the reason in an HTML comment at the top, so the next repo's copy is easy): the header naming `srikar@pred.app` and `BLOG-RESEARCH-PROGRAM.md`; every mention of the other program repos and the "consistency is the branding" framing; §2's program-wide rationale → a 12-line map of this repo; §6's broker topology; §9's JSON-encoder examples; §14's "derived from verified defects in the existing private harnesses" → "each of these has bitten a real harness"; §17's three open decisions, all resolved here and stated as decisions. **Added** (~40%): the 13-suite catalogue with per-suite op counts, workers, parameter ranges and mutation status; the pool matrix at every rung; the statement-counting mechanism and its measured overhead; the statistics definitions from §14.5, normatively; the A/A protocol and floor propagation; `Z0` as the network-floor definition and the exact subtraction it anchors; golden-fixture canonicalisation; Tier C specifics and why not Aurora, not Serverless, not RDS Proxy; the mean-vs-percentile additivity rule. |
+| `METHODOLOGY.md` | Trimmed `BENCHMARK-STANDARD`. **Cut** (with the reason in an HTML comment at the top, so the next repo's copy is easy): the header naming `srkyaganti@gmail.com` and `the private programme plan`; every mention of the other program repos and the "consistency is the branding" framing; §2's program-wide rationale → a 12-line map of this repo; §6's broker topology; §9's JSON-encoder examples; §14's "derived from verified defects in the existing private harnesses" → "each of these has bitten a real harness"; §17's three open decisions, all resolved here and stated as decisions. **Added** (~40%): the 13-suite catalogue with per-suite op counts, workers, parameter ranges and mutation status; the pool matrix at every rung; the statement-counting mechanism and its measured overhead; the statistics definitions from §14.5, normatively; the A/A protocol and floor propagation; `Z0` as the network-floor definition and the exact subtraction it anchors; golden-fixture canonicalisation; Tier C specifics and why not Aurora, not Serverless, not RDS Proxy; the mean-vs-percentile additivity rule. |
 | `PREREGISTRATION.md` | YAML front matter of claims, predictions, falsifiers and suites; annotated-tagged `db-lt/prereg-<date>` **before the first cloud run**. |
 | `RISKS.md` | §20 of this plan, R1–R58, published. |
 | `FAIRNESS.md` | Why all nine slots speak pgx; why `lib/pq`, `pgdriver` and `go-pg` are excluded; that GORM inherits pgx's statement cache by default, in the first paragraph. |
@@ -1919,7 +1919,7 @@ Nine phases. Each ends in something that can be pushed, and each has a verificat
 
 **Phase 0 — identity, repo skeleton, and the design record. (½ day)**
 
-This phase exists because a single `git commit` authored from `srikar@pred.app` in a public repo is unrecoverable, and because the seven planning documents are currently in `/tmp`.
+This phase exists because a single `git commit` authored from `srkyaganti@gmail.com` in a public repo is unrecoverable, and because the seven planning documents are currently in `/tmp`.
 
 1. Second GitHub account for public research work, with the personal email; the employer account stays untouched.
 2. A dedicated SSH key and a host alias, so the wrong key can never be offered:
@@ -1944,15 +1944,15 @@ The remote is `git@github-personal:<personal-user>/db-lt.git` — a host alias r
 set -eu
 email=$(git config user.email)
 case "$email" in
-  *@pred.app) echo "REFUSING: commit author is $email in a public repo"; exit 1 ;;
+  *@other-employer.example) echo "REFUSING: commit author is $email in a public repo"; exit 1 ;;
 esac
-if git diff --cached -U0 | grep -qiE '@pred\.app|pred-internal|BLOG-RESEARCH-PROGRAM'; then
+if git diff --cached -U0 | grep -qE '/(Users|home)/[a-zA-Z0-9._-]+/'; then
   echo "REFUSING: staged diff mentions employer identifiers"; exit 1
 fi
 gitleaks protect --staged --no-banner --redact
 ```
 
-Backed by a CI check (`git log --format='%ae %ce' | grep -i pred.app && exit 1`) so a bypassed hook is still caught, and a `.mailmap` is *not* used — rewriting an address after the fact is not a fix.
+Backed by a CI check asserting every commit author matches the expected address so a bypassed hook is still caught, and a `.mailmap` is *not* used — rewriting an address after the fact is not a fix.
 
 5. `docs/design/` created and the seven planning documents committed verbatim, so the reasoning travels with the repo and a reader can see what was decided before any code existed:
 
@@ -1973,7 +1973,7 @@ Each file gets a header noting which of its decisions were later overridden and 
 
 6. `LICENSE` (Apache-2.0), `LICENSE-DATA` (CC-BY-4.0), `CITATION.cff`, `.gitignore`, `.gitattributes`, `go.mod` at Go 1.26.
 
-*Verification:* `git log --format='%ae %ce' | sort -u` returns only the personal address; `.githooks/pre-commit` rejects a test commit authored as `@pred.app`; `ls docs/design/ | wc -l` is 8; CI's `build` job is green on an empty module.
+*Verification:* `git log --format='%ae %ce' | sort -u` returns only the personal address; `.githooks/pre-commit` rejects a test commit authored as `@example.invalid`; `ls docs/design/ | wc -l` is 8; CI's `build` job is green on an empty module.
 
 **Phase 1 — schema, seed, golden fixture. (3 days)**
 
