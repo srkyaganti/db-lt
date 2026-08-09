@@ -59,9 +59,24 @@ library.
 | `gorm-builder` | database/sql | GORM builder | GORM | `Preload` |
 | `bun` | database/sql | bun builder | bun | `Relation` |
 
-Plus two controls: `pgx-reflect`, which completes a 2×2 so the decomposition is a
-falsifiable interaction test rather than a telescoping identity, and `nop`, which
-measures the harness itself.
+Plus two controls. **`nop`** runs the entire harness path with no database at all —
+on a development laptop its p50 on the point-read suite is 56 µs against pgx-raw's
+147 µs, so more than a third of that measurement is timer wake-up and scheduling, and
+publishing the 147 without the 56 would attribute the harness to PostgreSQL.
+**`aa-twin`** runs `pgx-raw` a second time under a different label; the gap between
+them is the smallest difference this rig can resolve, and the report marks anything
+below it "below noise" automatically rather than leaving it to judgement.
+
+### The ladder
+
+Three branches, each one change from the last, because `git diff` is a better argument
+than a paragraph. See [`docs/LADDER.md`](docs/LADDER.md).
+
+| Branch | Change |
+|---|---|
+| [`ladder/v0`](../../tree/ladder/v0) | library defaults on both sides — what most published comparisons measure |
+| [`ladder/v1`](../../tree/ladder/v1) | both pools pinned, plus the `database/sql` prefill barrier. **Two files** |
+| [`ladder/v2`](../../tree/ladder/v2) | GORM's own statement cache on top of pgx's |
 
 ## Try it
 
