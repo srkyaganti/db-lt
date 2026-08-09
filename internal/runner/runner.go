@@ -71,6 +71,22 @@ type Result struct {
 	// Attempted is what the schedule called for; Completed + Errors may be lower
 	// if the window ended with work still owed.
 	Attempted int
+
+	// InFlightMean is the average number of operations actually in flight, by
+	// Little's Law: throughput x mean latency.
+	//
+	// This is reported because worker count and concurrency are not the same
+	// thing, and conflating them is the easiest way to misread this suite. In an
+	// OPEN loop the workers are a ceiling: at 1,500 ops/s with a 270 us service
+	// time only 0.4 operations are in flight, so 100 workers and 500 workers give
+	// identical results and the worker axis appears to do nothing. In a CLOSED
+	// loop every worker is always busy, so in-flight equals the worker count by
+	// construction and the axis means what a reader assumes it means.
+	InFlightMean float64
+
+	// ClosedLoop records which of the two was run, because a latency figure means
+	// something different in each and the report must not mix them.
+	ClosedLoop bool
 }
 
 // Run executes one measured window.
@@ -187,6 +203,14 @@ func Run(ctx context.Context, cfg Config, op Op) (Result, error) {
 			}
 		}
 	} else {
+		// Closed loop: no schedule, every worker takes the next unit as soon as it
+		// finishes the last. This is the saturation question — "what can N
+		// concurrent clients extract, and what latency do they see" — and it is a
+		// genuinely different measurement from open-loop latency at a fixed rate.
+		//
+		// Coordinated omission does not apply here because there is no intended
+		// send time to fall behind: the system is by definition keeping up with a
+		// load defined as "whatever it can do".
 		for time.Now().Before(deadline) {
 			select {
 			case work <- attempted:
@@ -222,6 +246,15 @@ done:
 			res.ErrorsByKind[k] += v
 		}
 	}
+
+	if res.Completed > 0 && elapsed > 0 {
+		var sum float64
+		for _, v := range res.SamplesNS {
+			sum += float64(v)
+		}
+		res.InFlightMean = sum / float64(elapsed.Nanoseconds())
+	}
+	res.ClosedLoop = cfg.RatePerSec <= 0
 
 	// KeptUp: the generator sustained the offered rate if it issued essentially
 	// everything the schedule called for within the window, and the worst

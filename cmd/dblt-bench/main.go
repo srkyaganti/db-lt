@@ -21,6 +21,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -50,6 +51,14 @@ func main() {
 		outRoot    = flag.String("out", "results", "results root")
 		runID      = flag.String("run-id", "", "run id; defaults to a timestamped one")
 		keysPath   = flag.String("keys", "testdata/golden/keys.json", "frozen key set")
+
+		// The concurrency axis. A comma-separated list adds one mixed suite per
+		// value, so a single run answers "what changes between 100 and 500
+		// in-flight requests" rather than requiring two runs that cannot be paired.
+		mixWorkers = flag.String("mix-workers", "", "comma-separated in-flight worker counts for the mixed API suite, e.g. 100,500")
+		mixRead    = flag.Int("mix-read-pct", 90, "share of mixed-suite operations that are reads")
+		mixRate    = flag.Float64("mix-rate", 2000, "offered rate for the mixed suite, ops/sec; 0 = closed loop (every worker always busy, which is what makes the worker count equal the concurrency)")
+		mixWindow  = flag.Duration("mix-window", 15*time.Second, "measured window for the mixed suite")
 	)
 	flag.Parse()
 
@@ -58,6 +67,7 @@ func main() {
 		variants: *variantCSV, suites: *suiteCSV,
 		rateScale: *rateScale, windowMul: *windowMul,
 		outRoot: *outRoot, runID: *runID, keysPath: *keysPath,
+		mixWorkers: *mixWorkers, mixRead: *mixRead, mixRate: *mixRate, mixWindow: *mixWindow,
 	}); err != nil {
 		fmt.Fprintf(os.Stderr, "dblt-bench: %v\n", err)
 		os.Exit(1)
@@ -69,6 +79,11 @@ type cfg struct {
 	reps                                                  int
 	scale, rateScale, windowMul                           float64
 	seed                                                  uint64
+
+	mixWorkers string
+	mixRead    int
+	mixRate    float64
+	mixWindow  time.Duration
 }
 
 func run(c cfg) error {
@@ -106,6 +121,28 @@ func run(c cfg) error {
 	selSuites, err := selectSuites(c.suites)
 	if err != nil {
 		return err
+	}
+	if c.mixWorkers == "" && len(selSuites) == 0 {
+		return fmt.Errorf("nothing to run: -suites is empty and -mix-workers is unset")
+	}
+	if c.mixWorkers != "" {
+		counts, err := parseInts(c.mixWorkers)
+		if err != nil {
+			return fmt.Errorf("-mix-workers: %w", err)
+		}
+		if c.mixRead < 0 || c.mixRead > 100 {
+			return fmt.Errorf("-mix-read-pct must be 0..100, got %d", c.mixRead)
+		}
+		for _, w := range counts {
+			if w < 2*int(spec.MaxConns) {
+				// Same reasoning as the pool spec's own check: with too few
+				// in-flight requests per connection, acquire never blocks and the
+				// suite stops measuring the thing it exists for.
+				return fmt.Errorf("-mix-workers %d is below 2x the pool size (%d); "+
+					"pool queueing — the point of this suite — cannot occur", w, spec.MaxConns)
+			}
+		}
+		selSuites = suites.WithMixes(selSuites, counts, c.mixRead, c.mixRate, c.mixWindow)
 	}
 
 	dir, err := results.Open(c.outRoot, c.runID)
@@ -186,8 +223,13 @@ func run(c cfg) error {
 				// windows can collide or clean up each other's rows.
 				win := fmt.Sprintf("BENCH-%s-%s-%s-r%02d", shortID(c.runID), v.Name, su.ID, rep)
 
+				workers := spec.LoadWorkers
+				if su.Workers > 0 {
+					workers = su.Workers
+				}
+
 				res, err := runner.Run(ctx, runner.Config{
-					Workers:    spec.LoadWorkers,
+					Workers:    workers,
 					RatePerSec: rate,
 					Duration:   window,
 					Seed:       c.seed + uint64(rep)*1000,
@@ -200,8 +242,9 @@ func run(c cfg) error {
 				s := results.Sample{
 					RunID: c.runID, Tier: c.tier, Variant: v.Name, Suite: su.ID,
 					Rep: rep, Label: v.Name, StmtMode: spec.StmtMode(),
-					Workers: spec.LoadWorkers, OfferedRatePerSec: rate, Seed: c.seed,
+					Workers: workers, OfferedRatePerSec: rate, Seed: c.seed,
 					KeptUp: res.KeptUp, MaxBacklogNS: res.MaxBacklogNS, Attempted: res.Attempted,
+					InFlightMean: res.InFlightMean, ClosedLoop: res.ClosedLoop,
 					Completed: res.Completed, Errors: res.Errors, ErrorsByKind: res.ErrorsByKind,
 					DurationSec:   res.Elapsed.Seconds(),
 					ThroughputOps: stats.Throughput(res.Completed, res.Elapsed),
@@ -231,10 +274,10 @@ func run(c cfg) error {
 				if res.Errors > 0 {
 					flag += fmt.Sprintf("  errors=%d", res.Errors)
 				}
-				fmt.Fprintf(os.Stderr, "  rep%02d %-13s %-4s p50=%7.0fµs p95=%8.0fµs  %6.0f ops/s%s\n",
+				fmt.Fprintf(os.Stderr, "  rep%02d %-13s %-11s p50=%7.0fµs p95=%8.0fµs  %7.0f ops/s  inflight=%5.1f%s\n",
 					rep, v.Name, su.ID,
 					float64(s.Summary.P50NS)/1000, float64(s.Summary.P95NS)/1000,
-					s.ThroughputOps, flag)
+					s.ThroughputOps, s.InFlightMean, flag)
 			}
 		}
 	}
@@ -308,6 +351,11 @@ func selectSuites(csv string) ([]suites.Suite, error) {
 	if csv == "all" {
 		return suites.All(), nil
 	}
+	// "none" runs only the mixed suites. Useful because the mixed suite answers a
+	// different question from the isolating ones and is often run on its own.
+	if csv == "none" || csv == "" {
+		return nil, nil
+	}
 	var out []suites.Suite
 	for _, id := range strings.Split(csv, ",") {
 		s, ok := suites.ByID(strings.TrimSpace(id))
@@ -371,6 +419,25 @@ func shortID(runID string) string {
 		return runID
 	}
 	return runID[len(runID)-8:]
+}
+
+func parseInts(csv string) ([]int, error) {
+	var out []int
+	for _, f := range strings.Split(csv, ",") {
+		f = strings.TrimSpace(f)
+		if f == "" {
+			continue
+		}
+		n, err := strconv.Atoi(f)
+		if err != nil || n < 1 {
+			return nil, fmt.Errorf("%q is not a positive integer", f)
+		}
+		out = append(out, n)
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("no values")
+	}
+	return out, nil
 }
 
 func envOr(k, def string) string {

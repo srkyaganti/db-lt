@@ -110,6 +110,11 @@ func Markdown(m *Model, command string) string {
 
 	// ---- results -----------------------------------------------------------
 	w("## Results\n\n")
+	w("The **in flight** column is Little's Law applied to the window: throughput ×\n")
+	w("mean latency. It is here because worker count and concurrency are not the same\n")
+	w("thing — in an open loop the workers are only a ceiling, and at a low offered\n")
+	w("rate 100 and 500 workers produce identical results because neither is the\n")
+	w("binding constraint. Read the in-flight column, not the configuration.\n\n")
 	w("Latencies are microseconds, measured from the **intended** send time rather than\n")
 	w("the actual one, so a window that fell behind reports the delay it caused rather\n")
 	w("than hiding it. `p99` is omitted wherever a window has fewer than 1,000 samples;\n")
@@ -131,11 +136,12 @@ func Markdown(m *Model, command string) string {
 			// one repetition's value produced p99 < p95 in the rendered table,
 			// which is arithmetically impossible and immediately tells a reader
 			// the columns are not comparable.
-			p99    float64
-			p99n   int
-			ops    float64
-			errs   int
-			keptUp bool
+			p99      float64
+			p99n     int
+			ops      float64
+			inflight float64
+			errs     int
+			keptUp   bool
 		}
 		var rows []row
 		for _, label := range m.Labels {
@@ -161,6 +167,7 @@ func Markdown(m *Model, command string) string {
 				n++
 			}
 			r.p50, r.p95, r.mean, r.ops = r.p50/n, r.p95/n, r.mean/n, r.ops/n
+			r.inflight /= n
 			if r.p99n > 0 {
 				r.p99 /= float64(r.p99n)
 			}

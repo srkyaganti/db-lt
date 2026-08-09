@@ -44,6 +44,10 @@ type Suite struct {
 	DefaultRate float64
 	// Window is the measured duration.
 	Window time.Duration
+	// Workers overrides the pool spec's default in-flight count. Zero means use
+	// the spec. The mixed suite sets it, because "how does this behave with 500
+	// requests in flight over 16 connections" is the question it exists to answer.
+	Workers int
 
 	// Op builds the measured closure for one window. `win` is unique to that
 	// window across the whole session, which write suites need: order_no is
@@ -182,6 +186,22 @@ func All() []Suite {
 			},
 		},
 	}
+}
+
+// WithMixes returns the isolating suites plus one mixed suite per worker count.
+//
+// The mixed suites are not in All(): All() is the fixed registry that
+// docs/PREREGISTRATION.md pins, and the mixed configuration is a parameter chosen
+// per run. Keeping them separate means adding a worker count to a run cannot be
+// mistaken for adding a suite after seeing data.
+func WithMixes(base []Suite, workerCounts []int, readPercent int, rate float64, window time.Duration) []Suite {
+	out := append([]Suite{}, base...)
+	for _, w := range workerCounts {
+		out = append(out, Mixed(MixConfig{
+			ReadPercent: readPercent, Workers: w, Rate: rate, Window: window,
+		}))
+	}
+	return out
 }
 
 // ByID looks a suite up, for -suite selection.

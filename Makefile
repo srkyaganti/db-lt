@@ -46,6 +46,18 @@ SEED        ?= 42
 # result file records that it was not publishable.
 RATE_SCALE   ?= 1
 WINDOW_SCALE ?= 1
+
+# The mixed API suite: in-flight request counts to sweep. Each value becomes its
+# own suite, so one run answers "what changes between 100 and 500" rather than
+# needing two runs that cannot be paired.
+MIX_WORKERS  ?= 100,500
+# Share of requests that are reads. The rest are checkout writes.
+MIX_READ_PCT ?= 90
+# 0 means CLOSED loop: every worker always busy, so the worker count is the
+# concurrency. A positive value is an open-loop offered rate, where the workers
+# are only a ceiling and the real concurrency is rate x latency.
+MIX_RATE     ?= 0
+MIX_WINDOW   ?= 8s
 GOMEMLIMIT  ?=
 GOGC        ?=
 RUN_ID      ?=
@@ -61,7 +73,7 @@ DSN := postgres://$(PGUSER):$(PGPASSWORD)@$(PGHOST):$(PGPORT)/$(PGDATABASE)?sslm
 
 export CONTAINER PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE
 
-.PHONY: all up down verify bench bench-quick profile report hooks generate migrate \
+.PHONY: all up down verify bench bench-mixed bench-quick profile report hooks generate migrate \
         migrate-down seed seed-verify golden psql fmt lint test test-integration \
         tidy-check gen-check clean help
 
@@ -159,6 +171,13 @@ bench: verify ## The clean timing pass -> results/<run-id>/
 	@go run ./cmd/dblt-bench -dsn '$(DSN)' -tier $(TIER) -reps $(REPS) -scale $(SCALE) \
 	  -seed $(SEED) -variants $(VARIANT) -suites $(SUITE) \
 	  -rate-scale $(RATE_SCALE) -window-scale $(WINDOW_SCALE) \
+	  -out results $(if $(RUN_ID),-run-id $(RUN_ID),)
+
+bench-mixed: ## Saturation run: N concurrent API requests, JSON in and out, reads and writes mixed
+	@go run ./cmd/dblt-bench -dsn '$(DSN)' -tier $(TIER) -reps $(REPS) -scale $(SCALE) \
+	  -seed $(SEED) -variants $(VARIANT) -suites none \
+	  -mix-workers $(MIX_WORKERS) -mix-read-pct $(MIX_READ_PCT) \
+	  -mix-rate $(MIX_RATE) -mix-window $(MIX_WINDOW) \
 	  -out results $(if $(RUN_ID),-run-id $(RUN_ID),)
 
 bench-quick: ## A fast, deliberately non-publishable run for development

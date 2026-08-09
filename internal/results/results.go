@@ -53,7 +53,15 @@ type Sample struct {
 	// KeptUp false means the generator could not sustain the offered rate. A
 	// latency percentile from such a window must never be quoted without saying
 	// so; the report enforces it.
-	KeptUp       bool  `json:"kept_up"`
+	KeptUp bool `json:"kept_up"`
+	// InFlightMean is Little's Law applied to the window: throughput x mean
+	// latency. Reported because worker count is a ceiling on concurrency in an
+	// open loop, not concurrency itself.
+	InFlightMean float64 `json:"in_flight_mean"`
+	// ClosedLoop distinguishes "latency at a fixed offered rate" from "throughput
+	// N concurrent clients can extract". The two are not comparable and the report
+	// keeps them apart.
+	ClosedLoop   bool  `json:"closed_loop"`
 	MaxBacklogNS int64 `json:"max_backlog_ns"`
 	Attempted    int   `json:"attempted"`
 
