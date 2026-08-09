@@ -127,8 +127,25 @@ func Markdown(m *Model, command string) string {
 		} else {
 			w("\n\n")
 		}
-		w("| Variant | p50 µs | p95 µs | p99 µs | mean µs | ops/s | errors | kept up |\n")
-		w("|---|---:|---:|---:|---:|---:|---:|:--:|\n")
+		// Closed-loop windows answer a different question from open-loop ones —
+		// "what can N concurrent clients extract" versus "what is latency at a
+		// chosen rate" — so the table says which it is rather than letting a reader
+		// assume.
+		closed := false
+		for _, l := range m.Labels {
+			if cs := m.Cells[l][su]; len(cs) > 0 {
+				closed = cs[0].ClosedLoop
+				break
+			}
+		}
+		if closed {
+			w("_Closed loop: every worker is always busy, so the worker count **is** the\n")
+			w("concurrency. This measures the throughput N concurrent clients can extract and\n")
+			w("the latency they see at that load. It is not comparable to an open-loop\n")
+			w("latency figure and the two are never plotted together._\n\n")
+		}
+		w("| Variant | p50 µs | p95 µs | p99 µs | mean µs | ops/s | in flight | errors | kept up |\n")
+		w("|---|---:|---:|---:|---:|---:|---:|---:|:--:|\n")
 		type row struct {
 			label          string
 			p50, p95, mean float64
@@ -156,6 +173,7 @@ func Markdown(m *Model, command string) string {
 				r.p95 += float64(c.Summary.P95NS)
 				r.mean += float64(c.Summary.MeanNS)
 				r.ops += c.ThroughputOps
+				r.inflight += c.InFlightMean
 				r.errs += c.Errors
 				if c.Summary.P99NS != nil {
 					r.p99 += float64(*c.Summary.P99NS)
@@ -175,9 +193,9 @@ func Markdown(m *Model, command string) string {
 		}
 		sort.Slice(rows, func(i, j int) bool { return rows[i].p50 < rows[j].p50 })
 		for _, r := range rows {
-			w("| %s | %.0f | %.0f | %s | %.0f | %.0f | %s | %s |\n",
+			w("| %s | %.0f | %.0f | %s | %.0f | %.0f | %.0f | %s | %s |\n",
 				labelWithRole(r.label), r.p50/1000, r.p95/1000, p99Cell(r.p99, r.p99n),
-				r.mean/1000, r.ops, errCell(r.errs), tick(r.keptUp))
+				r.mean/1000, r.ops, r.inflight, errCell(r.errs), tick(r.keptUp))
 		}
 		w("\n")
 	}

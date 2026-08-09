@@ -52,6 +52,11 @@ One list, no hedging. Each item ends with what it would take to remove.
 12. **The cloud tier has never been applied.** Every number in `results/` is Tier L.
     The Terraform validates and is reviewed; it has not been provisioned.
 
-13. **The macOS development runs are not publishable and are marked so.** Docker on
+13. **The mixed suite models one read shape and one write shape.** A real service
+    has dozens, with a long tail of rare expensive ones. It also has no think time —
+    a closed loop at zero think time is the harshest load pattern there is, and not
+    what a browser-driven service looks like.
+
+14. **The macOS development runs are not publishable and are marked so.** Docker on
     macOS puts a VM between the client and the server, which inflates the floor. See
     `docs/TIERS.md`.

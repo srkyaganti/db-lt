@@ -73,7 +73,7 @@ DSN := postgres://$(PGUSER):$(PGPASSWORD)@$(PGHOST):$(PGPORT)/$(PGDATABASE)?sslm
 
 export CONTAINER PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE
 
-.PHONY: all up down verify bench bench-mixed bench-quick profile report hooks generate migrate \
+.PHONY: all up down teardown-verify verify bench bench-mixed bench-quick profile report hooks generate migrate \
         migrate-down seed seed-verify golden psql fmt lint test test-integration \
         tidy-check gen-check clean help
 
@@ -97,6 +97,9 @@ ifeq ($(TIER),C)
 else
 	@scripts/pg-up.sh
 endif
+
+teardown-verify: ## Prove nothing is still billing in AWS
+	@scripts/teardown-verify.sh
 
 down: ## Tear everything down, volumes included
 ifeq ($(TIER),C)

@@ -74,6 +74,28 @@ identical code differ by some amount, and that amount is the smallest difference
 rig can resolve. The report marks anything below it *below noise* automatically rather
 than leaving it to the author's judgement.
 
+### The mixed API suite
+
+The suites above isolate one database operation each. No server does that, so there
+is also a suite that times a **whole request** — JSON decode, database work, JSON
+encode — with reads and writes interleaved and a configurable number in flight.
+
+```console
+$ make bench-mixed MIX_WORKERS=100,500 MIX_READ_PCT=90 MIX_RATE=0
+```
+
+The JSON envelope is identical for every variant, so it does not bias the
+comparison — it dilutes it, and the dilution factor is what someone choosing a
+library actually needs to know.
+
+One thing worth reading before trusting the numbers: **worker count is not
+concurrency.** In an open loop the workers are only a ceiling, and at a modest
+offered rate 100 and 500 produce identical results because neither binds.
+`MIX_RATE=0` selects a closed loop where every worker is always busy and in-flight
+equals the worker count. Every sample records the measured `in_flight_mean`, and
+the report prints it beside the configured value. See
+[`docs/CONCURRENCY.md`](docs/CONCURRENCY.md).
+
 ### The ladder
 
 Three branches, each one change from the last, because `git diff` is a better argument
@@ -99,6 +121,7 @@ $ make verify                # see below
 $ make bench SCALE=0.002 REPS=10
 $ make report                # results/ -> reports/, offline
 $ make down
+$ make teardown-verify       # cloud tier only: proves nothing is still billing
 ```
 
 `make bench` depends on `make verify`, so a timing number cannot be produced while the
@@ -162,6 +185,7 @@ tax a four-statement path four times as hard as a one-statement path.
 | Pool pinning across `pgxpool` and `database/sql` | [`docs/POOLING.md`](docs/POOLING.md) |
 | The two rigs, and what could not be matched between them | [`docs/TIERS.md`](docs/TIERS.md) |
 | What this benchmark does not answer | [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) |
+| The mixed API suite, and why worker count is not concurrency | [`docs/CONCURRENCY.md`](docs/CONCURRENCY.md) |
 | The planning record, including the adversarial review | [`docs/design/`](docs/design/) |
 
 ## Repository layout

@@ -24,7 +24,15 @@ import (
 
 // SchemaVersion is on every file so the format can change without invalidating
 // old runs, and so a reader knows which fields to expect.
-const SchemaVersion = 1
+const SchemaVersion = 2
+
+// MaxStoredSamples bounds the committed array per window.
+//
+// Chosen so every open-loop suite stores every sample — the largest is 40,000 —
+// while a closed-loop saturation window, which can produce five million, is
+// reduced. 200,000 samples is far more than any percentile in this repository
+// needs (p99.9 wants 20,000) and keeps a window under about 400 KB gzipped.
+const MaxStoredSamples = 200_000
 
 // Sample is one (variant, suite, repetition) window.
 type Sample struct {
@@ -74,8 +82,24 @@ type Sample struct {
 
 	Summary stats.Summary `json:"summary"`
 
-	// LatencyNS is every sample, in arrival order. This is the artifact.
+	// LatencyNS is the sample array, in arrival order. This is the artifact.
+	//
+	// For windows up to MaxStoredSamples it is EVERY sample. Above that — which
+	// only happens in closed-loop saturation windows, where the nop control alone
+	// produced 5.1 million samples in five seconds — it is a systematic stride
+	// sample, and LatencyStride says so.
+	//
+	// The distinction that matters: `Summary` is ALWAYS computed from the complete
+	// set before any reduction. A stride sample is a faithful reproduction for
+	// anyone recomputing, not a shortcut used to produce the published numbers.
+	// Downsampling before computing percentiles would be the defect the standard
+	// forbids; this is not that, and the two fields make it checkable.
 	LatencyNS []int64 `json:"latency_ns"`
+	// LatencyStride is 1 when every sample is stored. n > 1 means every nth
+	// sample was kept.
+	LatencyStride int `json:"latency_stride"`
+	// LatencyFullCount is how many samples the summary was computed from.
+	LatencyFullCount int `json:"latency_full_count"`
 
 	// SQLIdentical is carried per sample so the report never has to guess whether
 	// a delta is attributable to query building.
@@ -166,6 +190,20 @@ func Open(root, runID string) (*Dir, error) {
 // A file recording 412 errors is data.
 func (d *Dir) WriteSample(s Sample) error {
 	s.SchemaVersion = SchemaVersion
+	s.LatencyFullCount = len(s.LatencyNS)
+	s.LatencyStride = 1
+	if len(s.LatencyNS) > MaxStoredSamples {
+		// Systematic, not random: a fixed stride preserves the arrival-order shape
+		// a reader looks at to spot a warm-up artefact or a mid-window stall, which
+		// a random subsample destroys.
+		stride := (len(s.LatencyNS) + MaxStoredSamples - 1) / MaxStoredSamples
+		reduced := make([]int64, 0, len(s.LatencyNS)/stride+1)
+		for i := 0; i < len(s.LatencyNS); i += stride {
+			reduced = append(reduced, s.LatencyNS[i])
+		}
+		s.LatencyNS = reduced
+		s.LatencyStride = stride
+	}
 	// Gzipped on write, so what a fresh run produces is byte-for-byte the form
 	// that ships. About 4 MB per 560-window run instead of 14 MB, and gzip rather
 	// than downsampling — downsampled data cannot reproduce the published

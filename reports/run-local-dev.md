@@ -85,6 +85,12 @@ instrument cannot distinguish. Any finding smaller than it is not a finding.
 
 ## Results
 
+The **in flight** column is Little's Law applied to the window: throughput ×
+mean latency. It is here because worker count and concurrency are not the same
+thing — in an open loop the workers are only a ceiling, and at a low offered
+rate 100 and 500 workers produce identical results because neither is the
+binding constraint. Read the in-flight column, not the configuration.
+
 Latencies are microseconds, measured from the **intended** send time rather than
 the actual one, so a window that fell behind reports the delay it caused rather
 than hiding it. `p99` is omitted wherever a window has fewer than 1,000 samples;
@@ -92,99 +98,99 @@ a percentile from a smaller sample is an artefact of its largest observation.
 
 ### `A1` — agg_vendor_revenue
 
-| Variant | p50 µs | p95 µs | p99 µs | mean µs | ops/s | errors | kept up |
-|---|---:|---:|---:|---:|---:|---:|:--:|
-| `nop` _(control)_ | 1629 | 1673 | _n/a_ | 1338 | 61 | 0 | yes |
-| `pgx-stdlib` | 40526 | 43302 | _n/a_ | 40916 | 59 | 0 | yes |
-| `sqlx-stdlib` | 40677 | 43312 | _n/a_ | 41069 | 59 | 0 | yes |
-| `pgx-raw` | 40734 | 43443 | _n/a_ | 41128 | 59 | 0 | yes |
-| `gorm-builder` | 40735 | 43240 | _n/a_ | 40945 | 59 | 0 | yes |
-| `aa-twin` _(control)_ | 40744 | 43799 | _n/a_ | 41133 | 59 | 0 | yes |
-| `gorm-raw` | 41108 | 44270 | _n/a_ | 41428 | 59 | 0 | yes |
+| Variant | p50 µs | p95 µs | p99 µs | mean µs | ops/s | in flight | errors | kept up |
+|---|---:|---:|---:|---:|---:|---:|---:|:--:|
+| `nop` _(control)_ | 1629 | 1673 | _n/a_ | 1338 | 61 | 0 | 0 | yes |
+| `pgx-stdlib` | 40526 | 43302 | _n/a_ | 40916 | 59 | 0 | 0 | yes |
+| `sqlx-stdlib` | 40677 | 43312 | _n/a_ | 41069 | 59 | 0 | 0 | yes |
+| `pgx-raw` | 40734 | 43443 | _n/a_ | 41128 | 59 | 0 | 0 | yes |
+| `gorm-builder` | 40735 | 43240 | _n/a_ | 40945 | 59 | 0 | 0 | yes |
+| `aa-twin` _(control)_ | 40744 | 43799 | _n/a_ | 41133 | 59 | 0 | 0 | yes |
+| `gorm-raw` | 41108 | 44270 | _n/a_ | 41428 | 59 | 0 | 0 | yes |
 
 ### `R1` — point_read
 
-| Variant | p50 µs | p95 µs | p99 µs | mean µs | ops/s | errors | kept up |
-|---|---:|---:|---:|---:|---:|---:|:--:|
-| `nop` _(control)_ | 63 | 71 | 80 | 63 | 3001 | 0 | yes |
-| `pgx-raw` | 157 | 184 | 242 | 161 | 3000 | 0 | yes |
-| `pgx-stdlib` | 159 | 186 | 224 | 162 | 3000 | 0 | yes |
-| `sqlx-stdlib` | 159 | 200 | 280 | 165 | 3000 | 0 | yes |
-| `aa-twin` _(control)_ | 160 | 187 | 213 | 161 | 3000 | 0 | yes |
-| `gorm-raw` | 161 | 195 | 416 | 169 | 3000 | 0 | yes |
-| `gorm-builder` | 165 | 190 | 249 | 166 | 3000 | 0 | yes |
+| Variant | p50 µs | p95 µs | p99 µs | mean µs | ops/s | in flight | errors | kept up |
+|---|---:|---:|---:|---:|---:|---:|---:|:--:|
+| `nop` _(control)_ | 63 | 71 | 80 | 63 | 3001 | 0 | 0 | yes |
+| `pgx-raw` | 157 | 184 | 242 | 161 | 3000 | 0 | 0 | yes |
+| `pgx-stdlib` | 159 | 186 | 224 | 162 | 3000 | 0 | 0 | yes |
+| `sqlx-stdlib` | 159 | 200 | 280 | 165 | 3000 | 0 | 0 | yes |
+| `aa-twin` _(control)_ | 160 | 187 | 213 | 161 | 3000 | 0 | 0 | yes |
+| `gorm-raw` | 161 | 195 | 416 | 169 | 3000 | 0 | 0 | yes |
+| `gorm-builder` | 165 | 190 | 249 | 166 | 3000 | 0 | 0 | yes |
 
 ### `R2` — list_page
 
-| Variant | p50 µs | p95 µs | p99 µs | mean µs | ops/s | errors | kept up |
-|---|---:|---:|---:|---:|---:|---:|:--:|
-| `nop` _(control)_ | 121 | 136 | 156 | 123 | 1501 | 0 | yes |
-| `pgx-raw` | 281 | 328 | 387 | 283 | 1500 | 0 | yes |
-| `pgx-stdlib` | 283 | 335 | 390 | 284 | 1500 | 0 | yes |
-| `aa-twin` _(control)_ | 285 | 334 | 439 | 291 | 1500 | 0 | yes |
-| `sqlx-stdlib` | 288 | 337 | 377 | 288 | 1500 | 0 | yes |
-| `gorm-raw` | 289 | 351 | 409 | 291 | 1500 | 0 | yes |
-| `gorm-builder` | 304 | 357 | 443 | 306 | 1500 | 0 | yes |
+| Variant | p50 µs | p95 µs | p99 µs | mean µs | ops/s | in flight | errors | kept up |
+|---|---:|---:|---:|---:|---:|---:|---:|:--:|
+| `nop` _(control)_ | 121 | 136 | 156 | 123 | 1501 | 0 | 0 | yes |
+| `pgx-raw` | 281 | 328 | 387 | 283 | 1500 | 0 | 0 | yes |
+| `pgx-stdlib` | 283 | 335 | 390 | 284 | 1500 | 0 | 0 | yes |
+| `aa-twin` _(control)_ | 285 | 334 | 439 | 291 | 1500 | 0 | 0 | yes |
+| `sqlx-stdlib` | 288 | 337 | 377 | 288 | 1500 | 0 | 0 | yes |
+| `gorm-raw` | 289 | 351 | 409 | 291 | 1500 | 0 | 0 | yes |
+| `gorm-builder` | 304 | 357 | 443 | 306 | 1500 | 0 | 0 | yes |
 
 ### `R3` — wide_row
 
-| Variant | p50 µs | p95 µs | p99 µs | mean µs | ops/s | errors | kept up |
-|---|---:|---:|---:|---:|---:|---:|:--:|
-| `nop` _(control)_ | 149 | 164 | 190 | 149 | 1201 | 0 | yes |
-| `pgx-stdlib` | 334 | 386 | 457 | 337 | 1200 | 0 | yes |
-| `sqlx-stdlib` | 335 | 381 | 454 | 336 | 1200 | 0 | yes |
-| `aa-twin` _(control)_ | 337 | 385 | 440 | 337 | 1200 | 0 | yes |
-| `gorm-raw` | 339 | 392 | 463 | 339 | 1200 | 0 | yes |
-| `gorm-builder` | 339 | 391 | 463 | 341 | 1200 | 0 | yes |
-| `pgx-raw` | 342 | 391 | 504 | 349 | 1200 | 0 | yes |
+| Variant | p50 µs | p95 µs | p99 µs | mean µs | ops/s | in flight | errors | kept up |
+|---|---:|---:|---:|---:|---:|---:|---:|:--:|
+| `nop` _(control)_ | 149 | 164 | 190 | 149 | 1201 | 0 | 0 | yes |
+| `pgx-stdlib` | 334 | 386 | 457 | 337 | 1200 | 0 | 0 | yes |
+| `sqlx-stdlib` | 335 | 381 | 454 | 336 | 1200 | 0 | 0 | yes |
+| `aa-twin` _(control)_ | 337 | 385 | 440 | 337 | 1200 | 0 | 0 | yes |
+| `gorm-raw` | 339 | 392 | 463 | 339 | 1200 | 0 | 0 | yes |
+| `gorm-builder` | 339 | 391 | 463 | 341 | 1200 | 0 | 0 | yes |
+| `pgx-raw` | 342 | 391 | 504 | 349 | 1200 | 0 | 0 | yes |
 
 ### `R4` — nullable_heavy
 
-| Variant | p50 µs | p95 µs | p99 µs | mean µs | ops/s | errors | kept up |
-|---|---:|---:|---:|---:|---:|---:|:--:|
-| `nop` _(control)_ | 122 | 134 | 152 | 122 | 1501 | 0 | yes |
-| `sqlx-stdlib` | 277 | 325 | 380 | 277 | 1501 | 0 | yes |
-| `gorm-raw` | 279 | 328 | 425 | 283 | 1500 | 0 | yes |
-| `pgx-raw` | 282 | 325 | 385 | 283 | 1500 | 0 | yes |
-| `aa-twin` _(control)_ | 284 | 326 | 383 | 284 | 1500 | 0 | yes |
-| `pgx-stdlib` | 284 | 332 | 392 | 285 | 1500 | 0 | yes |
-| `gorm-builder` | 287 | 337 | 398 | 289 | 1500 | 0 | yes |
+| Variant | p50 µs | p95 µs | p99 µs | mean µs | ops/s | in flight | errors | kept up |
+|---|---:|---:|---:|---:|---:|---:|---:|:--:|
+| `nop` _(control)_ | 122 | 134 | 152 | 122 | 1501 | 0 | 0 | yes |
+| `sqlx-stdlib` | 277 | 325 | 380 | 277 | 1501 | 0 | 0 | yes |
+| `gorm-raw` | 279 | 328 | 425 | 283 | 1500 | 0 | 0 | yes |
+| `pgx-raw` | 282 | 325 | 385 | 283 | 1500 | 0 | 0 | yes |
+| `aa-twin` _(control)_ | 284 | 326 | 383 | 284 | 1500 | 0 | 0 | yes |
+| `pgx-stdlib` | 284 | 332 | 392 | 285 | 1500 | 0 | 0 | yes |
+| `gorm-builder` | 287 | 337 | 398 | 289 | 1500 | 0 | 0 | yes |
 
 ### `R6` — nested_one_to_many
 
-| Variant | p50 µs | p95 µs | p99 µs | mean µs | ops/s | errors | kept up |
-|---|---:|---:|---:|---:|---:|---:|:--:|
-| `nop` _(control)_ | 220 | 239 | 269 | 218 | 800 | 0 | yes |
-| `pgx-stdlib` | 429 | 492 | 575 | 427 | 800 | 0 | yes |
-| `sqlx-stdlib` | 429 | 504 | 619 | 430 | 800 | 0 | yes |
-| `pgx-raw` | 436 | 513 | 615 | 435 | 800 | 0 | yes |
-| `aa-twin` _(control)_ | 438 | 509 | 606 | 434 | 800 | 0 | yes |
-| `gorm-raw` | 439 | 517 | 670 | 445 | 800 | 0 | yes |
-| `gorm-builder` | 774 | 891 | 1064 | 784 | 800 | 0 | yes |
+| Variant | p50 µs | p95 µs | p99 µs | mean µs | ops/s | in flight | errors | kept up |
+|---|---:|---:|---:|---:|---:|---:|---:|:--:|
+| `nop` _(control)_ | 220 | 239 | 269 | 218 | 800 | 0 | 0 | yes |
+| `pgx-stdlib` | 429 | 492 | 575 | 427 | 800 | 0 | 0 | yes |
+| `sqlx-stdlib` | 429 | 504 | 619 | 430 | 800 | 0 | 0 | yes |
+| `pgx-raw` | 436 | 513 | 615 | 435 | 800 | 0 | 0 | yes |
+| `aa-twin` _(control)_ | 438 | 509 | 606 | 434 | 800 | 0 | 0 | yes |
+| `gorm-raw` | 439 | 517 | 670 | 445 | 800 | 0 | 0 | yes |
+| `gorm-builder` | 774 | 891 | 1064 | 784 | 800 | 0 | 0 | yes |
 
 ### `W1` — write_order
 
-| Variant | p50 µs | p95 µs | p99 µs | mean µs | ops/s | errors | kept up |
-|---|---:|---:|---:|---:|---:|---:|:--:|
-| `nop` _(control)_ | 430 | 478 | _n/a_ | 417 | 400 | 0 | yes |
-| `gorm-builder` | 1795 | 2240 | _n/a_ | 1945 | 400 | 0 | yes |
-| `sqlx-stdlib` | 1913 | 2163 | _n/a_ | 2002 | 400 | 0 | yes |
-| `gorm-raw` | 1916 | 2300 | _n/a_ | 2042 | 400 | 0 | yes |
-| `aa-twin` _(control)_ | 1918 | 2164 | _n/a_ | 1998 | 400 | 0 | yes |
-| `pgx-raw` | 1922 | 2292 | _n/a_ | 1996 | 400 | 0 | yes |
-| `pgx-stdlib` | 1932 | 2188 | _n/a_ | 2010 | 400 | 0 | yes |
+| Variant | p50 µs | p95 µs | p99 µs | mean µs | ops/s | in flight | errors | kept up |
+|---|---:|---:|---:|---:|---:|---:|---:|:--:|
+| `nop` _(control)_ | 430 | 478 | _n/a_ | 417 | 400 | 0 | 0 | yes |
+| `gorm-builder` | 1795 | 2240 | _n/a_ | 1945 | 400 | 0 | 0 | yes |
+| `sqlx-stdlib` | 1913 | 2163 | _n/a_ | 2002 | 400 | 0 | 0 | yes |
+| `gorm-raw` | 1916 | 2300 | _n/a_ | 2042 | 400 | 0 | 0 | yes |
+| `aa-twin` _(control)_ | 1918 | 2164 | _n/a_ | 1998 | 400 | 0 | 0 | yes |
+| `pgx-raw` | 1922 | 2292 | _n/a_ | 1996 | 400 | 0 | 0 | yes |
+| `pgx-stdlib` | 1932 | 2188 | _n/a_ | 2010 | 400 | 0 | 0 | yes |
 
 ### `Z1` — ping
 
-| Variant | p50 µs | p95 µs | p99 µs | mean µs | ops/s | errors | kept up |
-|---|---:|---:|---:|---:|---:|---:|:--:|
-| `nop` _(control)_ | 47 | 55 | 60 | 48 | 4001 | 0 | yes |
-| `pgx-raw` | 115 | 143 | 210 | 120 | 4000 | 0 | yes |
-| `pgx-stdlib` | 117 | 144 | 204 | 123 | 4000 | 0 | yes |
-| `sqlx-stdlib` | 117 | 146 | 218 | 123 | 4000 | 0 | yes |
-| `aa-twin` _(control)_ | 118 | 143 | 197 | 121 | 4000 | 0 | yes |
-| `gorm-builder` | 119 | 147 | 225 | 125 | 4000 | 0 | yes |
-| `gorm-raw` | 119 | 148 | 246 | 125 | 4000 | 0 | yes |
+| Variant | p50 µs | p95 µs | p99 µs | mean µs | ops/s | in flight | errors | kept up |
+|---|---:|---:|---:|---:|---:|---:|---:|:--:|
+| `nop` _(control)_ | 47 | 55 | 60 | 48 | 4001 | 0 | 0 | yes |
+| `pgx-raw` | 115 | 143 | 210 | 120 | 4000 | 0 | 0 | yes |
+| `pgx-stdlib` | 117 | 144 | 204 | 123 | 4000 | 0 | 0 | yes |
+| `sqlx-stdlib` | 117 | 146 | 218 | 123 | 4000 | 0 | 0 | yes |
+| `aa-twin` _(control)_ | 118 | 143 | 197 | 121 | 4000 | 0 | 0 | yes |
+| `gorm-builder` | 119 | 147 | 225 | 125 | 4000 | 0 | 0 | yes |
+| `gorm-raw` | 119 | 148 | 246 | 125 | 4000 | 0 | 0 | yes |
 
 ## Decomposition
 
