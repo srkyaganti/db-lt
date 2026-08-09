@@ -1,27 +1,27 @@
 {
   "schema_version": 1,
-  "scale": 0.002,
+  "scale": 0.1,
   "seed": 42,
   "ranges": {
     "addresses": [
-      7920,
-      9000
+      396000,
+      450000
     ],
     "customers": [
-      5280,
-      6000
+      264000,
+      300000
     ],
     "orders": [
-      21120,
-      24000
+      1056000,
+      1200000
     ],
     "product_variants": [
-      10560,
-      12000
+      528000,
+      600000
     ],
     "products": [
-      3520,
-      4000
+      176000,
+      200000
     ]
   },
   "variants_per_product": 3

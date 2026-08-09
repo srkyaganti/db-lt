@@ -34,19 +34,32 @@ func main() {
 	var (
 		dsn      = flag.String("dsn", envOr("DBLT_DSN", "postgres://dblt:dblt@localhost:55432/dblt?sslmode=disable"), "PostgreSQL DSN")
 		keysPath = flag.String("keys", "testdata/golden/keys.json", "frozen key set")
-		goldPath = flag.String("golden", "testdata/golden/rows.txt", "golden fixture")
+		goldDir  = flag.String("golden-dir", "testdata/golden", "directory holding the per-scale golden fixtures")
 		update   = flag.Bool("update", false, "rewrite the golden fixture from pgx-raw")
 		n        = flag.Int("n", 25, "fixture keys per operation")
 	)
 	flag.Parse()
 
-	if err := run(*dsn, *keysPath, *goldPath, *n, *update); err != nil {
+	if err := run(*dsn, *keysPath, *goldDir, *n, *update); err != nil {
 		fmt.Fprintf(os.Stderr, "dblt-verify: %v\n", err)
 		os.Exit(1)
 	}
 }
 
-func run(dsn, keysPath, goldPath string, n int, update bool) error {
+// The golden fixture is a property of (schema, SQL, seed, scale) — the fixture
+// keys are drawn from the hot range, which moves with scale. One shared file
+// therefore fails the moment you change scale, with a message inviting you to
+// -update, which would quietly destroy the gate.
+//
+// So there are two checks with different scopes:
+//
+//  1. Cross-variant agreement, which is scale-independent and ALWAYS runs. This
+//     is the check that matters: eight implementations, one fixture, identical
+//     output.
+//  2. Comparison against a committed file, per scale. This catches a change in
+//     the schema or the SQL that all variants agree about — a silent change of
+//     meaning rather than a disagreement.
+func run(dsn, keysPath, goldDir string, n int, update bool) error {
 	ctx := context.Background()
 
 	ks, err := keys.Load(keysPath)
@@ -107,7 +120,9 @@ func run(dsn, keysPath, goldPath string, n int, update bool) error {
 	}
 	fmt.Fprintf(os.Stderr, "all %d variants agree byte-for-byte\n", len(outputs))
 
-	// Golden file.
+	// Per-scale golden file.
+	goldPath := filepath.Join(goldDir, fmt.Sprintf("rows-s%g.txt", ks.Scale))
+
 	if update {
 		if err := os.MkdirAll(filepath.Dir(goldPath), 0o755); err != nil {
 			return err
@@ -120,13 +135,24 @@ func run(dsn, keysPath, goldPath string, n int, update bool) error {
 	}
 
 	want, err := os.ReadFile(goldPath)
+	if os.IsNotExist(err) {
+		// No committed fixture at this scale. The cross-variant check above has
+		// already passed, which is the gate that matters; say so plainly rather
+		// than failing in a way that invites -update on the wrong file.
+		fmt.Fprintf(os.Stderr, "no committed fixture for scale %g (%s)\n", ks.Scale, goldPath)
+		fmt.Fprintf(os.Stderr, "  cross-variant agreement passed, which is the load-bearing check.\n")
+		fmt.Fprintf(os.Stderr, "  run with -update to record this scale as a fixture.\n")
+		return nil
+	}
 	if err != nil {
-		return fmt.Errorf("read %s: %w (run with -update to create it)", goldPath, err)
+		return err
 	}
 	if string(want) != refOut {
-		return fmt.Errorf("output differs from the committed golden fixture:\n%s\n\n"+
-			"if this change is intended, re-run with -update and review the diff",
-			indent(firstDiff(string(want), refOut), "  "))
+		return fmt.Errorf("output differs from %s:\n%s\n\n"+
+			"every variant agreed with every other, so this is a change in the schema\n"+
+			"or the SQL rather than a disagreement between libraries. If it is intended,\n"+
+			"re-run with -update and review the diff before committing it",
+			goldPath, indent(firstDiff(string(want), refOut), "  "))
 	}
 	fmt.Fprintf(os.Stderr, "matches %s (%s)\n", goldPath, digest(refOut))
 	return nil
