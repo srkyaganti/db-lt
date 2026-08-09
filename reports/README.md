@@ -4,5 +4,4 @@
 One report per run. Every number is recomputable from the
 raw latency arrays committed alongside it.
 
-- [`local-dev`](run-local-dev.md) — tier L, scale 0.002, 10 repetitions, 560 samples. **not publishable** — scale is 0.002, not 1; the working tree is dirty
-- [`mixed-concurrency`](run-mixed-concurrency.md) — tier L, scale 0.002, 3 repetitions, 42 samples. **not publishable** — scale is 0.002, not 1; reps is 3; the standard requires >= 10; the working tree is dirty
+- [`aws-tierC`](run-aws-tierC.md) — tier C, scale 0.1, 3 repetitions, 108 samples. **not publishable** — scale is 0.1, not 1; reps is 3; the standard requires >= 10; the working tree is dirty
