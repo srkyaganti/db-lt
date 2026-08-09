@@ -12,6 +12,7 @@ import (
 	"github.com/srkyaganti/db-lt/variants/nopstore"
 	"github.com/srkyaganti/db-lt/variants/pgxraw"
 	"github.com/srkyaganti/db-lt/variants/pgxstdlib"
+	"github.com/srkyaganti/db-lt/variants/sqlcstore"
 	"github.com/srkyaganti/db-lt/variants/sqlxstore"
 )
 
@@ -46,6 +47,16 @@ func All() []Entry {
 			Name: "pgx-stdlib", Factory: pgxstdlib.New,
 			Pool: "database/sql", Query: "canon", Scan: "hand",
 			Notes: "identical SQL and scans to pgx-raw, behind database/sql. The thesis subtraction",
+		},
+		{
+			Name: "sqlc-pgxpool", Factory: sqlcstore.NewPgx,
+			Pool: "pgxpool", Query: "canon", Scan: "sqlc",
+			Notes: "sqlc's pgx/v5 output. Generated from the same statements pgx-raw executes, so the difference between them is code generation and not SQL",
+		},
+		{
+			Name: "sqlc-stdlib", Factory: sqlcstore.NewStd,
+			Pool: "database/sql", Query: "canon", Scan: "sqlc",
+			Notes: "sqlc's database/sql output, from the SAME query file and override set as sqlc-pgxpool, differing only in sql_package",
 		},
 		{
 			Name: "sqlx-stdlib", Factory: sqlxstore.New,

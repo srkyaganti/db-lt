@@ -65,11 +65,23 @@ LEFT JOIN addresses a ON a.customer_id = c.id AND a.is_default
 WHERE c.id = $1`
 
 	// R6: the headline. One statement — order, customer and items — via a LATERAL
-	// join returning items as a JSONB array.
+	// join returning the items as an aggregated array.
 	//
-	// json_agg with an explicit ORDER BY inside: without it, item order depends on
+	// jsonb_agg with an explicit ORDER BY inside: without it, item order depends on
 	// the scan and the golden fixture becomes nondeterministic. The ordering is
 	// part of the contract, not a detail.
+	//
+	// The `::text` cast is load-bearing and was added after the correctness gate
+	// caught what happens without it. sqlc cannot infer the type of a LATERAL
+	// subquery column, so it emits `interface{}` — and pgx, handed an `interface{}`
+	// destination for a jsonb value, unmarshals it *itself* into
+	// []interface{}/map[string]interface{}. That is the slowest representation
+	// available and it is a completely different decode path from the []byte every
+	// other variant receives, so R6 would have been measuring pgx's generic JSON
+	// decoder rather than round trips.
+	//
+	// Casting to text makes sqlc infer `string` and every variant receive the same
+	// bytes. It is also simply what a sqlc user writes on hitting this.
 	SQLOrderWithItems = `
 SELECT o.id, o.order_no, o.customer_id, o.status, o.payment_status, o.currency_id,
        o.subtotal_minor, o.discount_minor, o.tax_minor, o.shipping_minor,
@@ -79,7 +91,7 @@ SELECT o.id, o.order_no, o.customer_id, o.status, o.payment_status, o.currency_i
 FROM orders o
 JOIN customers c ON c.id = o.customer_id
 LEFT JOIN LATERAL (
-    SELECT coalesce(json_agg(json_build_object(
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
                'id', oi.id,
                'order_id', oi.order_id,
                'product_id', oi.product_id,
@@ -91,7 +103,7 @@ LEFT JOIN LATERAL (
                'tax_minor', oi.tax_minor,
                'line_total_minor', oi.line_total_minor,
                'return_status', oi.return_status
-           ) ORDER BY oi.id), '[]'::json) AS payload
+           ) ORDER BY oi.id), '[]'::jsonb)::text AS payload
     FROM order_items oi
     JOIN products p ON p.id = oi.product_id
     WHERE oi.order_id = o.id
@@ -121,8 +133,8 @@ SELECT id, name FROM products WHERE id = ANY($1) ORDER BY id`
 	SQLVendorRevenue = `
 SELECT v.id, v.name, v.currency_id,
        count(DISTINCT o.id)                                    AS orders,
-       coalesce(sum(oi.quantity), 0)                           AS items_sold,
-       coalesce(sum(oi.line_total_minor), 0)                   AS revenue_minor
+       coalesce(sum(oi.quantity), 0)::bigint                   AS items_sold,
+       coalesce(sum(oi.line_total_minor), 0)::bigint           AS revenue_minor
 FROM vendors v
 JOIN products p    ON p.vendor_id = v.id
 JOIN order_items oi ON oi.product_id = p.id
