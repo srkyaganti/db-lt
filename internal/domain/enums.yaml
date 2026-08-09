@@ -1,0 +1,199 @@
+# The only place enum members are defined.
+#
+# `go generate ./internal/domain` runs cmd/schemagen, which emits from this file:
+#
+#   internal/domain/enums_gen.go            typed int16 enums + all six methods each
+#   internal/domain/enums_registry_gen.go   the reflection-free registry used by tests
+#   migrations/0002_enums.up.sql            reference tables + their rows
+#   migrations/0002_enums.down.sql
+#   sqlc.yaml                               the column -> Go type overrides block
+#   testdata/golden/enum_catalog.json       the drift oracle
+#
+# Two rules that are not negotiable, both of which cost something if broken:
+#
+#  1. **Every enum reserves 0 = unspecified.** Go's zero value is 0. If 0 were a real
+#     member, a struct field nobody assigned would produce a valid-looking row, and the
+#     bug would surface as data rather than as an error.
+#
+#  2. **`id` is written down, never derived from position.** With `iota`, inserting a
+#     member in the middle silently renumbers every member after it and silently
+#     reinterprets every row already stored. These integers are a wire contract with
+#     the database, so they are literals.
+#
+# Storage is SMALLINT, not INTEGER: int2 is 2 bytes on disk and on the wire, PostgreSQL
+# packs adjacent SMALLINT columns into one 4-byte alignment slot (orders carries three;
+# reviews.rating pairs with moderation_status), and INTEGER would spend ~2 wasted bytes
+# across ~135M enum-bearing rows for nothing.
+#
+# Integrity is a FOREIGN KEY to the reference table, not a CHECK. A CHECK tells a reader
+# nothing about what 5 means; an FK plus the views in 0006 make the data legible in psql
+# without putting text in the fact tables. Adding a member is then one INSERT rather than
+# DROP/ADD/VALIDATE on a 36M-row table.
+#
+# PostgreSQL native `CREATE TYPE ... AS ENUM` is deliberately NOT used. It has a dynamic
+# per-database OID that pgx must resolve per connection, sqlc emits a Go `string` for it,
+# GORM and bun treat it as a string — so every variant would ship and decode *text* in
+# the hottest columns in the schema, which is the opposite of what this repo measures.
+
+version: 1
+
+enums:
+  - name: order_status
+    go_type: OrderStatus
+    table: enum_order_status
+    columns: [orders.status]
+    members:
+      - {id: 0, code: unspecified, label: "Unspecified"}
+      - {id: 1, code: pending,     label: "Pending"}
+      - {id: 2, code: paid,        label: "Paid"}
+      - {id: 3, code: packed,      label: "Packed"}
+      - {id: 4, code: shipped,     label: "Shipped"}
+      - {id: 5, code: delivered,   label: "Delivered"}
+      - {id: 6, code: cancelled,   label: "Cancelled"}
+      - {id: 7, code: refunded,    label: "Refunded"}
+
+  - name: payment_status
+    go_type: PaymentStatus
+    table: enum_payment_status
+    columns: [orders.payment_status, payments.status]
+    members:
+      - {id: 0, code: unspecified,         label: "Unspecified"}
+      - {id: 1, code: pending,             label: "Pending"}
+      - {id: 2, code: authorized,          label: "Authorized"}
+      - {id: 3, code: captured,            label: "Captured"}
+      - {id: 4, code: failed,              label: "Failed"}
+      - {id: 5, code: refunded,            label: "Refunded"}
+      - {id: 6, code: partially_refunded,  label: "Partially refunded"}
+
+  - name: payment_method
+    go_type: PaymentMethod
+    table: enum_payment_method
+    columns: [payments.method]
+    members:
+      - {id: 0, code: unspecified,   label: "Unspecified"}
+      - {id: 1, code: card,          label: "Card"}
+      - {id: 2, code: bank_transfer, label: "Bank transfer"}
+      - {id: 3, code: wallet,        label: "Wallet"}
+      - {id: 4, code: cod,           label: "Cash on delivery"}
+      - {id: 5, code: store_credit,  label: "Store credit"}
+      - {id: 6, code: crypto,        label: "Crypto"}
+
+  - name: shipment_status
+    go_type: ShipmentStatus
+    table: enum_shipment_status
+    columns: [shipments.status]
+    members:
+      - {id: 0, code: unspecified,      label: "Unspecified"}
+      - {id: 1, code: label_created,    label: "Label created"}
+      - {id: 2, code: picked_up,        label: "Picked up"}
+      - {id: 3, code: in_transit,       label: "In transit"}
+      - {id: 4, code: out_for_delivery, label: "Out for delivery"}
+      - {id: 5, code: delivered,        label: "Delivered"}
+      - {id: 6, code: lost,             label: "Lost"}
+
+  - name: product_status
+    go_type: ProductStatus
+    table: enum_product_status
+    columns: [products.status]
+    members:
+      - {id: 0, code: unspecified,  label: "Unspecified"}
+      - {id: 1, code: draft,        label: "Draft"}
+      - {id: 2, code: active,       label: "Active"}
+      - {id: 3, code: discontinued, label: "Discontinued"}
+      - {id: 4, code: archived,     label: "Archived"}
+
+  - name: customer_tier
+    go_type: CustomerTier
+    table: enum_customer_tier
+    columns: [customers.tier]
+    members:
+      - {id: 0, code: unspecified, label: "Unspecified"}
+      - {id: 1, code: standard,    label: "Standard"}
+      - {id: 2, code: silver,      label: "Silver"}
+      - {id: 3, code: gold,        label: "Gold"}
+      - {id: 4, code: platinum,    label: "Platinum"}
+
+  - name: address_type
+    go_type: AddressType
+    table: enum_address_type
+    columns: [addresses.address_type]
+    members:
+      - {id: 0, code: unspecified, label: "Unspecified"}
+      - {id: 1, code: billing,     label: "Billing"}
+      - {id: 2, code: shipping,    label: "Shipping"}
+      - {id: 3, code: both,        label: "Billing and shipping"}
+
+  - name: discount_type
+    go_type: DiscountType
+    table: enum_discount_type
+    columns: [coupons.discount_type]
+    members:
+      - {id: 0, code: unspecified,   label: "Unspecified"}
+      - {id: 1, code: percentage,    label: "Percentage"}
+      - {id: 2, code: fixed_amount,  label: "Fixed amount"}
+      - {id: 3, code: free_shipping, label: "Free shipping"}
+
+  - name: inventory_movement_type
+    go_type: InventoryMovementType
+    table: enum_inventory_movement_type
+    columns: [inventory_movements.movement_type]
+    members:
+      - {id: 0, code: unspecified,  label: "Unspecified"}
+      - {id: 1, code: receipt,      label: "Receipt"}
+      - {id: 2, code: sale,         label: "Sale"}
+      - {id: 3, code: return,       label: "Return"}
+      - {id: 4, code: adjustment,   label: "Adjustment"}
+      - {id: 5, code: transfer_in,  label: "Transfer in"}
+      - {id: 6, code: transfer_out, label: "Transfer out"}
+
+  - name: return_status
+    go_type: ReturnStatus
+    table: enum_return_status
+    columns: [order_items.return_status]
+    members:
+      - {id: 0, code: unspecified, label: "Unspecified"}
+      - {id: 1, code: none,        label: "None"}
+      - {id: 2, code: requested,   label: "Requested"}
+      - {id: 3, code: approved,    label: "Approved"}
+      - {id: 4, code: received,    label: "Received"}
+      - {id: 5, code: refunded,    label: "Refunded"}
+
+  - name: review_moderation_status
+    go_type: ReviewModerationStatus
+    table: enum_review_moderation_status
+    columns: [reviews.moderation_status]
+    members:
+      - {id: 0, code: unspecified, label: "Unspecified"}
+      - {id: 1, code: pending,     label: "Pending"}
+      - {id: 2, code: approved,    label: "Approved"}
+      - {id: 3, code: rejected,    label: "Rejected"}
+      - {id: 4, code: spam,        label: "Spam"}
+
+  # `currency` is the one enum with extra reference columns. `exponent` is the number of
+  # minor units per major unit, and it lives here — on the currency — rather than on each
+  # money-bearing row. Putting a scale on the fact row would force a pow10() reconciliation
+  # inside the timed operation, which is precisely the harness tax this schema exists to
+  # avoid. Scale is a property of the currency, not of the transaction.
+  - name: currency
+    go_type: Currency
+    table: enum_currency
+    columns:
+      - vendors.currency_id
+      - customers.currency_id
+      - products.currency_id
+      - coupons.currency_id
+      - orders.currency_id
+      - payments.currency_id
+      - shipments.currency_id
+    extra_columns:
+      - {name: numeric_code, sql_type: SMALLINT, go_type: int16, comment: "ISO 4217 numeric"}
+      - {name: exponent,     sql_type: SMALLINT, go_type: int16, comment: "minor units per major; JPY = 0"}
+    members:
+      - {id: 0, code: unspecified, label: "Unspecified",       extra: {numeric_code: 0,   exponent: 0}}
+      - {id: 1, code: USD,         label: "US Dollar",         extra: {numeric_code: 840, exponent: 2}}
+      - {id: 2, code: EUR,         label: "Euro",              extra: {numeric_code: 978, exponent: 2}}
+      - {id: 3, code: GBP,         label: "Pound Sterling",    extra: {numeric_code: 826, exponent: 2}}
+      - {id: 4, code: JPY,         label: "Japanese Yen",      extra: {numeric_code: 392, exponent: 0}}
+      - {id: 5, code: INR,         label: "Indian Rupee",      extra: {numeric_code: 356, exponent: 2}}
+      - {id: 6, code: CAD,         label: "Canadian Dollar",   extra: {numeric_code: 124, exponent: 2}}
+      - {id: 7, code: AUD,         label: "Australian Dollar", extra: {numeric_code: 36,  exponent: 2}}
