@@ -59,7 +59,18 @@ type Suite struct {
 	// repetitions and the tables grow monotonically, so a variant that happens to
 	// run last measures a larger table and a deeper B-tree than the one that ran
 	// first — ordering confounded with the result.
-	Cleanup func(ctx context.Context, dsn, win string) error
+	//
+	// It takes a WATERMARK — the maximum orders.id before the window opened — not
+	// the window token. Deleting by `order_no LIKE 'token%'` reads naturally and
+	// cannot use ux_orders_order_no under a non-C collation, so it sequentially
+	// scans the whole table. That was invisible at 24k rows and stalled the first
+	// cloud run at 1.2M, twice per window. `id > watermark` is an index scan on the
+	// primary key.
+	//
+	// Correct because windows within a process are strictly sequential. A second
+	// concurrent writer would break it, which is why dblt-bench is one process per
+	// session and the watermark is captured immediately before the window.
+	Cleanup func(ctx context.Context, dsn string, sinceOrderID int64) error
 }
 
 // All returns the registry in a fixed order. cmd/dblt-verify diffs this against
@@ -137,12 +148,25 @@ func All() []Suite {
 		},
 		{
 			ID: "A1", Name: "agg_vendor_revenue",
-			Measures:     "server-CPU-dominated work; client overhead as a fraction. Included precisely because the library barely matters here",
+			Measures: "server-CPU-dominated work; client overhead as a fraction. Included " +
+				"precisely because the library barely matters here — a benchmark containing " +
+				"only the cases where the ORM looks bad is a biased result set",
 			SQLIdentical: true,
-			DefaultRate:  60, Window: 14 * time.Second,
+			// 5 ops/s over 8 workers, not 60 over 64.
+			//
+			// The query costs ~300 ms of server time. Offered at 60/s it exceeded the
+			// server's capacity by an order of magnitude, so every window reported
+			// kept_up=false and a p50 of 7-9 SECONDS. That number was queueing delay,
+			// not the library, and it is the same for every variant — the suite was
+			// measuring the length of its own backlog.
+			//
+			// An offered rate above capacity does not measure the system harder; it
+			// measures the queue. And 60 dashboard queries a second is not a workload
+			// anyone runs.
+			DefaultRate: 5, Window: 14 * time.Second, Workers: 8,
 			Op: func(s store.Store, _ *keys.Set, _ string) func(context.Context, *rand.Rand) error {
 				return func(ctx context.Context, _ *rand.Rand) error {
-					_, err := s.VendorRevenue(ctx, 25)
+					_, err := s.VendorRevenue(ctx, keys.RecentWindowStart, 25)
 					return err
 				}
 			},
@@ -220,21 +244,33 @@ func ByID(id string) (Suite, bool) {
 // Deleting by token rather than by "id > watermark" is deliberate: concurrent
 // windows would make a watermark ambiguous, and a cleanup that removes another
 // window's rows is worse than no cleanup at all.
-func cleanupOrders(ctx context.Context, dsn, win string) error {
+func cleanupOrders(ctx context.Context, dsn string, since int64) error {
 	conn, err := pgx.Connect(ctx, dsn)
 	if err != nil {
 		return err
 	}
 	defer conn.Close(ctx)
-	if _, err := conn.Exec(ctx, `
-		DELETE FROM order_items
-		WHERE order_id IN (SELECT id FROM orders WHERE order_no LIKE $1)`, win+"-%"); err != nil {
+	// Children first: order_items has a foreign key to orders.
+	if _, err := conn.Exec(ctx,
+		`DELETE FROM order_items WHERE order_id > $1`, since); err != nil {
 		return fmt.Errorf("cleanup order_items: %w", err)
 	}
-	if _, err := conn.Exec(ctx, `DELETE FROM orders WHERE order_no LIKE $1`, win+"-%"); err != nil {
+	if _, err := conn.Exec(ctx, `DELETE FROM orders WHERE id > $1`, since); err != nil {
 		return fmt.Errorf("cleanup orders: %w", err)
 	}
 	return nil
+}
+
+// Watermark reads the current maximum orders.id, for Cleanup to delete above.
+func Watermark(ctx context.Context, dsn string) (int64, error) {
+	conn, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		return 0, err
+	}
+	defer conn.Close(ctx)
+	var id int64
+	err = conn.QueryRow(ctx, `SELECT coalesce(max(id), 0) FROM orders`).Scan(&id)
+	return id, err
 }
 
 // atomicSeq gives the write suite a collision-free order number. Workers share

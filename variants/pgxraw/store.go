@@ -12,6 +12,7 @@ package pgxraw
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -181,8 +182,8 @@ func (s *Store) OrderWithItems(ctx context.Context, orderID int64) (domain.Order
 	return w, nil
 }
 
-func (s *Store) VendorRevenue(ctx context.Context, limit int32) ([]domain.VendorRevenue, error) {
-	rows, err := s.pool.Query(ctx, store.SQLVendorRevenue, limit)
+func (s *Store) VendorRevenue(ctx context.Context, since time.Time, limit int32) ([]domain.VendorRevenue, error) {
+	rows, err := s.pool.Query(ctx, store.SQLVendorRevenue, since, limit)
 	if err != nil {
 		return nil, norm(err)
 	}

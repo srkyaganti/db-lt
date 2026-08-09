@@ -22,6 +22,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
@@ -243,8 +244,8 @@ func (s *Store) OrderWithItems(ctx context.Context, orderID int64) (domain.Order
 	return w, nil
 }
 
-func (s *Store) VendorRevenue(ctx context.Context, limit int32) ([]domain.VendorRevenue, error) {
-	rows, err := s.db.QueryContext(ctx, store.SQLVendorRevenue, limit)
+func (s *Store) VendorRevenue(ctx context.Context, since time.Time, limit int32) ([]domain.VendorRevenue, error) {
+	rows, err := s.db.QueryContext(ctx, store.SQLVendorRevenue, since, limit)
 	if err != nil {
 		return nil, Norm(err)
 	}

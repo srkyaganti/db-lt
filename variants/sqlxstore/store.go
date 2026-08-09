@@ -210,9 +210,9 @@ func (s *Store) OrderWithItems(ctx context.Context, orderID int64) (domain.Order
 	return w, nil
 }
 
-func (s *Store) VendorRevenue(ctx context.Context, limit int32) ([]domain.VendorRevenue, error) {
+func (s *Store) VendorRevenue(ctx context.Context, since time.Time, limit int32) ([]domain.VendorRevenue, error) {
 	var rows []vendorRevenueRow
-	if err := s.db.SelectContext(ctx, &rows, store.SQLVendorRevenue, limit); err != nil {
+	if err := s.db.SelectContext(ctx, &rows, store.SQLVendorRevenue, since, limit); err != nil {
 		return nil, pgxstdlib.Norm(err)
 	}
 	out := make([]domain.VendorRevenue, len(rows))

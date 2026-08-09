@@ -222,7 +222,7 @@ func capture(ctx context.Context, s store.Store, ks *keys.Set, r *rand.Rand, n i
 	}
 
 	sec("vendor_revenue")
-	vs, err := s.VendorRevenue(ctx, 25)
+	vs, err := s.VendorRevenue(ctx, keys.RecentWindowStart, 25)
 	if err != nil {
 		return "", err
 	}

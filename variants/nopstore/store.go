@@ -18,6 +18,7 @@ package nopstore
 
 import (
 	"context"
+	"time"
 
 	"github.com/srkyaganti/db-lt/internal/domain"
 	"github.com/srkyaganti/db-lt/internal/store"
@@ -55,7 +56,7 @@ func (s *Store) OrderWithItems(context.Context, int64) (domain.OrderWithItems, e
 	return domain.OrderWithItems{}, nil
 }
 
-func (s *Store) VendorRevenue(context.Context, int32) ([]domain.VendorRevenue, error) {
+func (s *Store) VendorRevenue(context.Context, time.Time, int32) ([]domain.VendorRevenue, error) {
 	return nil, nil
 }
 

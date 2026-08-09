@@ -228,6 +228,15 @@ func run(c cfg) error {
 					workers = su.Workers
 				}
 
+				// Watermark before the window opens, so cleanup deletes exactly what
+				// this window inserted via an index scan on the primary key.
+				var watermark int64
+				if su.Cleanup != nil {
+					if watermark, err = suites.Watermark(ctx, c.dsn); err != nil {
+						return fmt.Errorf("watermark before %s/%s rep%d: %w", v.Name, su.ID, rep, err)
+					}
+				}
+
 				res, err := runner.Run(ctx, runner.Config{
 					Workers:    workers,
 					RatePerSec: rate,
@@ -262,7 +271,7 @@ func run(c cfg) error {
 				// Undo a mutating window before the next variant runs, so table
 				// size does not grow with position in the schedule.
 				if su.Cleanup != nil {
-					if err := su.Cleanup(ctx, c.dsn, win); err != nil {
+					if err := su.Cleanup(ctx, c.dsn, watermark); err != nil {
 						return fmt.Errorf("cleanup %s/%s rep%d: %w", v.Name, su.ID, rep, err)
 					}
 				}

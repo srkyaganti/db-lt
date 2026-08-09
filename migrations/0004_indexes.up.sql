@@ -26,6 +26,19 @@ CREATE INDEX ix_payments_order      ON payments (order_id);
 CREATE INDEX ix_shipments_order     ON shipments (order_id);
 CREATE INDEX ix_reviews_product     ON reviews (product_id, created_at DESC);
 
+-- Not for a suite. For referential integrity maintenance.
+--
+-- reviews.order_item_id is a foreign key, and PostgreSQL does not index the
+-- REFERENCING side automatically -- only the referenced one. Without this, every
+-- DELETE from order_items must scan the whole of reviews to prove no row points at
+-- the deleted id. That turned the write suite's per-window cleanup from
+-- milliseconds into minutes once reviews reached 600k rows, and it stalled a cloud
+-- run before it was found.
+--
+-- This is the single most common index omission in production PostgreSQL schemas
+-- and it is invisible until something deletes a parent row.
+CREATE INDEX ix_reviews_order_item  ON reviews (order_item_id);
+
 -- ---------- soft-delete aware ----------
 --
 -- These are partial on `deleted_at IS NULL`, which is a predicate on a column

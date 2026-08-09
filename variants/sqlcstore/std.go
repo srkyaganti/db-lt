@@ -27,6 +27,7 @@ package sqlcstore
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"github.com/srkyaganti/db-lt/internal/domain"
 	gen "github.com/srkyaganti/db-lt/internal/gen/sqlcstd"
@@ -167,8 +168,8 @@ func (s *StdStore) OrderWithItems(ctx context.Context, orderID int64) (domain.Or
 	}, nil
 }
 
-func (s *StdStore) VendorRevenue(ctx context.Context, limit int32) ([]domain.VendorRevenue, error) {
-	rows, err := s.q.VendorRevenue(ctx, limit)
+func (s *StdStore) VendorRevenue(ctx context.Context, since time.Time, limit int32) ([]domain.VendorRevenue, error) {
+	rows, err := s.q.VendorRevenue(ctx, gen.VendorRevenueParams{PlacedAt: since, Limit: limit})
 	if err != nil {
 		return nil, normStd(err)
 	}

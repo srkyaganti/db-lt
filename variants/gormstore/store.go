@@ -390,8 +390,8 @@ func (s *Store) OrderWithItems(ctx context.Context, orderID int64) (domain.Order
 	return w, nil
 }
 
-func (s *Store) VendorRevenue(ctx context.Context, limit int32) ([]domain.VendorRevenue, error) {
-	rows, err := s.gdb.WithContext(ctx).Raw(store.SQLVendorRevenue, limit).Rows()
+func (s *Store) VendorRevenue(ctx context.Context, since time.Time, limit int32) ([]domain.VendorRevenue, error) {
+	rows, err := s.gdb.WithContext(ctx).Raw(store.SQLVendorRevenue, since, limit).Rows()
 	if err != nil {
 		return nil, norm(err)
 	}

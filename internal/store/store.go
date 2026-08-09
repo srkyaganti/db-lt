@@ -15,6 +15,7 @@ package store
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/srkyaganti/db-lt/internal/domain"
 )
@@ -71,7 +72,7 @@ type Store interface {
 	// inverting: when the server does the work, client overhead is a small
 	// fraction and the library choice stops mattering. Including only the suites
 	// where the ORM looks bad produces an honest-looking, biased result set.
-	VendorRevenue(ctx context.Context, limit int32) ([]domain.VendorRevenue, error)
+	VendorRevenue(ctx context.Context, since time.Time, limit int32) ([]domain.VendorRevenue, error)
 
 	// PlaceOrder is the write path: one explicit transaction, one order plus its
 	// items. GORM wraps every write in a transaction by default

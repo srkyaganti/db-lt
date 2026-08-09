@@ -78,9 +78,10 @@ FROM vendors v
 JOIN products p    ON p.vendor_id = v.id
 JOIN order_items oi ON oi.product_id = p.id
 JOIN orders o      ON o.id = oi.order_id
+WHERE o.placed_at >= $1
 GROUP BY v.id, v.name, v.currency_id
 ORDER BY revenue_minor DESC, v.id
-LIMIT $1;
+LIMIT $2;
 
 -- name: InsertOrder :one
 INSERT INTO orders (customer_id, billing_address_id, shipping_address_id, order_no,

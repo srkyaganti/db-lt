@@ -22,7 +22,7 @@ type Querier interface {
 	// generation and nothing else.
 	Ping(ctx context.Context) (int32, error)
 	ProductByID(ctx context.Context, id int64) (ProductByIDRow, error)
-	VendorRevenue(ctx context.Context, limit int32) ([]VendorRevenueRow, error)
+	VendorRevenue(ctx context.Context, arg VendorRevenueParams) ([]VendorRevenueRow, error)
 }
 
 var _ Querier = (*Queries)(nil)

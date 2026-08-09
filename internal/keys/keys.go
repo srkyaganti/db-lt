@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"os"
+	"time"
 
 	"github.com/srkyaganti/db-lt/internal/seed"
 )
@@ -26,6 +27,15 @@ import (
 // differ between runs, which breaks the seed fingerprint and therefore breaks the
 // cross-tier comparison that the whole two-tier design rests on.
 var FixedNow = seed.Epoch.Add(seed.Window)
+
+// RecentWindowStart bounds the aggregate suite.
+//
+// Derived from the seed epoch and window rather than from the clock, so it selects
+// the same proportion of the data at every scale and on every machine. The last
+// 12% of the time span, matching the hot key fraction — the aggregate then costs
+// roughly the same at scale 0.002 and at scale 1, instead of growing until it
+// times out.
+var RecentWindowStart = seed.Epoch.Add(time.Duration(float64(seed.Window) * (1 - seed.HotOrderFraction)))
 
 // Set is the committed key ranges. Ranges rather than explicit id lists: at full
 // scale an explicit list of the hot 12% of orders would be about 1.4M integers,

@@ -429,10 +429,16 @@ FROM vendors v
 JOIN products p    ON p.vendor_id = v.id
 JOIN order_items oi ON oi.product_id = p.id
 JOIN orders o      ON o.id = oi.order_id
+WHERE o.placed_at >= $1
 GROUP BY v.id, v.name, v.currency_id
 ORDER BY revenue_minor DESC, v.id
-LIMIT $1
+LIMIT $2
 `
+
+type VendorRevenueParams struct {
+	PlacedAt time.Time
+	Limit    int32
+}
 
 type VendorRevenueRow struct {
 	ID           int64
@@ -443,8 +449,8 @@ type VendorRevenueRow struct {
 	RevenueMinor int64
 }
 
-func (q *Queries) VendorRevenue(ctx context.Context, limit int32) ([]VendorRevenueRow, error) {
-	rows, err := q.db.QueryContext(ctx, vendorRevenue, limit)
+func (q *Queries) VendorRevenue(ctx context.Context, arg VendorRevenueParams) ([]VendorRevenueRow, error) {
+	rows, err := q.db.QueryContext(ctx, vendorRevenue, arg.PlacedAt, arg.Limit)
 	if err != nil {
 		return nil, err
 	}

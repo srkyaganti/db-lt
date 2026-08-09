@@ -129,7 +129,21 @@ FROM order_items WHERE order_id = $1 ORDER BY id`
 	SQLItemProducts = `
 SELECT id, name FROM products WHERE id = ANY($1) ORDER BY id`
 
-	// A1: server-CPU-dominated aggregate.
+	// A1: server-CPU-dominated aggregate, bounded to a window of recent orders.
+	//
+	// The bound is not decoration. Unbounded, this aggregates every order_item in
+	// the database — 36M rows at full scale — which took 7.8 seconds per call at
+	// one tenth of that and made the suite time out on every operation in the first
+	// cloud run. A suite that cannot complete measures nothing.
+	//
+	// It is bounded by placed_at rather than by LIMIT because a LIMIT applies after
+	// the aggregation and would not reduce the work at all. A recent-window report
+	// is also the realistic shape: nobody re-aggregates all history on every
+	// request.
+	//
+	// $1 is the cut-off timestamp, $2 the row limit. The cut-off is derived from
+	// the seed epoch, so it selects the same proportion of the data at every scale
+	// and the suite costs roughly the same everywhere.
 	SQLVendorRevenue = `
 SELECT v.id, v.name, v.currency_id,
        count(DISTINCT o.id)                                    AS orders,
@@ -139,9 +153,10 @@ FROM vendors v
 JOIN products p    ON p.vendor_id = v.id
 JOIN order_items oi ON oi.product_id = p.id
 JOIN orders o      ON o.id = oi.order_id
+WHERE o.placed_at >= $1
 GROUP BY v.id, v.name, v.currency_id
 ORDER BY revenue_minor DESC, v.id
-LIMIT $1`
+LIMIT $2`
 
 	// W1: the write path.
 	SQLInsertOrder = `

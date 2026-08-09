@@ -19,6 +19,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -189,8 +190,8 @@ func payloadBytes(v any) ([]byte, error) {
 	}
 }
 
-func (s *PgxStore) VendorRevenue(ctx context.Context, limit int32) ([]domain.VendorRevenue, error) {
-	rows, err := s.q.VendorRevenue(ctx, limit)
+func (s *PgxStore) VendorRevenue(ctx context.Context, since time.Time, limit int32) ([]domain.VendorRevenue, error) {
+	rows, err := s.q.VendorRevenue(ctx, gen.VendorRevenueParams{PlacedAt: pgtype.Timestamptz{Time: since, Valid: true}, Limit: limit})
 	if err != nil {
 		return nil, normPgx(err)
 	}
