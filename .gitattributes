@@ -1,0 +1,18 @@
+# Generated artifacts: keep them out of diffs and out of language stats, but they are
+# still committed and still reviewable with `git diff --text`.
+results/**/*.json      -diff linguist-generated
+results/**/*.jsonl     -diff linguist-generated
+results/**/*.csv       -diff linguist-generated
+profiles/**            binary linguist-generated
+charts/*.svg           -diff linguist-generated
+docs/design/**         linguist-documentation
+
+# Raw latency sample arrays are zstd-compressed; treat as binary so git does not try
+# to merge them. Readers convert with `dblt-samples`.
+*.lat.zst              binary
+*.json.gz              binary
+
+# Golden fixtures must never be line-ending-normalised — byte-identical means bytes.
+testdata/golden/**     -text
+sql/**                 text eol=lf
+migrations/**          text eol=lf

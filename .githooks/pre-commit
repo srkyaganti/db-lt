@@ -1,0 +1,57 @@
+#!/bin/sh
+# db-lt identity and hygiene guard.
+#
+# This repo is public and is read as a work sample. The global git identity on this
+# machine is the employer one, and a fresh clone silently inherits it. Per-repo
+# `git config user.email` is the actual fix; this hook is what makes the fix hold,
+# because the config is the thing people forget.
+#
+# Install: git config core.hooksPath .githooks   (or `make hooks`)
+#
+# POSIX sh on purpose. macOS ships bash 3.2, which mis-parses a `case` inside a
+# command substitution, and a pre-commit hook that only works on the author's laptop
+# is not a guard.
+
+set -eu
+
+email=$(git config user.email || true)
+name=$(git config user.name || true)
+
+if [ -z "$email" ]; then
+	echo "pre-commit: no user.email configured for this repo." >&2
+	echo "            run: git config user.email srkyaganti@gmail.com" >&2
+	exit 1
+fi
+
+if [ -z "$name" ]; then
+	echo "pre-commit: no user.name configured for this repo." >&2
+	exit 1
+fi
+
+# Employer identity must never reach a public repo.
+if echo "$email" | grep -qi '@pred\.app$'; then
+	echo "pre-commit: refusing to commit as <$email>." >&2
+	echo "            db-lt is public and must not carry employer identity." >&2
+	echo "            run: git config user.email srkyaganti@gmail.com" >&2
+	exit 1
+fi
+
+# Compiler output must never enter the tree (BENCHMARK-STANDARD §14.17). .gitignore
+# covers it, but `git add -f` does not care, and a committed binary is the single most
+# common way a benchmark repo announces that nobody read it before publishing.
+found=""
+for f in $(git diff --cached --name-only --diff-filter=AM); do
+	[ -f "$f" ] || continue
+	if file "$f" | grep -qE 'Mach-O|ELF [0-9]+-bit .* (executable|shared object)'; then
+		found="$found $f"
+	fi
+done
+
+if [ -n "$found" ]; then
+	echo "pre-commit: refusing to commit compiled binaries:" >&2
+	for f in $found; do echo "            $f" >&2; done
+	echo "            build output belongs in bin/, which is gitignored." >&2
+	exit 1
+fi
+
+exit 0

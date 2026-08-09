@@ -1,0 +1,43 @@
+# Build output. BENCHMARK-STANDARD §14.17: cover bin/ AND bare binaries at the root,
+# because `go build ./cmd/...` without -o drops them here and a committed 50 MB binary
+# is how a benchmark repo tells the reader nobody looked at it before publishing.
+/bin/
+/dblt-*
+!/dblt-*/
+*.test
+*.exe
+
+# Go
+/vendor/
+go.work
+go.work.sum
+
+# Local environment
+.env
+.envrc
+*.local.tfvars
+.DS_Store
+
+# Terraform. Lockfile IS committed — it pins provider hashes, which is the point.
+**/.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+
+# Node, for the chart renderer only.
+tools/render/node_modules/
+
+# Profiling scratch. The committed artifacts live under profiles/<run-id>/ and are
+# whitelisted below — a bare `*.out` would silently drop the runtime/trace files that
+# §12 of the standard promises, and the dataset would lose them without a diff.
+/*.out
+/*.pprof
+!profiles/**
+!results/**
+
+# NOT ignored, deliberately, and listed here so nobody "tidies" them away:
+#   results/   the raw dataset — the asset (§2)
+#   profiles/  committed .pprof and gctrace logs (§12)
+#   reports/   generated but committed (§2)
+#   charts/    specs and both rendered SVGs (§11)

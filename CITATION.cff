@@ -1,0 +1,34 @@
+cff-version: 1.2.0
+title: "db-lt: a reproducible benchmark of Go PostgreSQL access layers"
+message: "If you use this dataset or harness, please cite it."
+type: software
+authors:
+  - given-names: Srikar
+    family-names: Yaganti
+    email: srkyaganti@gmail.com
+repository-code: "https://github.com/srkyaganti/db-lt"
+abstract: >-
+  A reproducible measurement of what a Go ORM actually costs against PostgreSQL, and
+  how much of the commonly published sqlc+pgx versus GORM gap is an unpinned
+  connection pool rather than a library difference. Seven access-layer
+  implementations — pgx-raw, sqlc over pgxpool, sqlc over database/sql, sqlx, GORM in
+  raw and builder modes, and bun — share one schema, one workload and one golden
+  correctness fixture, and all seven speak the same wire protocol through pgx/v5 so
+  no comparison conflates a driver with a library. The cost difference is reported by
+  subtraction between adjacent implementations rather than as a leaderboard. Every
+  run is measured twice: against PostgreSQL on loopback, where driver CPU is visible,
+  and against Amazon RDS in the same availability zone, where it may not be. Raw
+  per-operation latency arrays, pprof profiles, and the full environment fingerprint
+  are committed alongside the generated report.
+keywords:
+  - benchmark
+  - postgresql
+  - golang
+  - pgx
+  - sqlc
+  - gorm
+  - orm
+  - connection-pooling
+  - reproducibility
+license: Apache-2.0
+license-url: "https://github.com/srkyaganti/db-lt/blob/main/LICENSE"

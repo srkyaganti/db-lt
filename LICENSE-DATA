@@ -1,0 +1,25 @@
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+
+This licence applies to the *dataset* produced by this repository — everything under
+`results/`, `profiles/`, `reports/`, and `charts/`. The source code is licensed
+separately under Apache License 2.0; see LICENSE.
+
+The dataset is licensed under CC BY 4.0. You are free to share and adapt it for any
+purpose, including commercially, provided you give appropriate credit, link to the
+licence, and indicate if changes were made.
+
+Full text: https://creativecommons.org/licenses/by/4.0/legalcode
+Summary:   https://creativecommons.org/licenses/by/4.0/
+
+Attribution:
+
+  Srikar Yaganti, "db-lt: a reproducible benchmark of Go PostgreSQL access layers",
+  https://github.com/srkyaganti/db-lt
+
+See CITATION.cff for a machine-readable citation.
+
+Why two licences: the code is a tool and Apache-2.0 is the least friction for anyone
+who wants to reuse the harness. The measurements are data, and CC BY is the licence
+that data repositories and citation tooling expect — which matters because the point
+of committing raw sample arrays is that other people recompute statistics from them
+and disagree with mine.
