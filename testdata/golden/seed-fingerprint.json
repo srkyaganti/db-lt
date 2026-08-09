@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "seed": 42,
+  "scale": 0.002,
+  "rows": {
+    "addresses": 9000,
+    "categories": 64,
+    "coupons": 100,
+    "customers": 6000,
+    "inventory": 24000,
+    "inventory_movements": 80000,
+    "order_items": 72000,
+    "orders": 24000,
+    "payments": 25200,
+    "product_variants": 12000,
+    "products": 4000,
+    "reviews": 12000,
+    "shipments": 22000,
+    "vendors": 64,
+    "warehouses": 4
+  },
+  "digests": {
+    "addresses": "df78255f9f8d9808f93da5c089b2426d",
+    "categories": "9cbd5705302fb46c0a16c51decee727b",
+    "coupons": "0c078f448a7eaf742692243bf8eb37e3",
+    "customers": "feb6d09ccbdf2e333528a9283c9b525e",
+    "inventory": "c69a600ed94d39ea7b6e407a3d9c9dbc",
+    "inventory_movements": "883e725a79674c0cc4779bb0600bf955",
+    "order_items": "50ea1c242b8a75e10dd37930888f47ef",
+    "orders": "1c56714164ca40ef3c280efb28ef1af9",
+    "payments": "f128fa16162622e24061c852165dff77",
+    "product_variants": "0e20482f5c139a0545e1e9e3493f2e7f",
+    "products": "15b1bc6d51ce72c4bcb1008e26020142",
+    "reviews": "a38acfdc07376c0a84694bd424d2e40b",
+    "shipments": "2f4c2050ae65a45f48ca40b7f04a0adb",
+    "vendors": "b3d0e356334365f69912325968090b50",
+    "warehouses": "9babff34a8f8a11f4fb383629c12c029"
+  }
+}
