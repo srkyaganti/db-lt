@@ -40,6 +40,12 @@ RATE        ?= 3000
 SCALE       ?= 1
 VARIANT     ?= all
 SUITE       ?= all
+SEED        ?= 42
+# Multipliers on every suite's offered rate and measured window. Both are 1 for a
+# publishable run; lowering them is how a development run is made fast, and the
+# result file records that it was not publishable.
+RATE_SCALE   ?= 1
+WINDOW_SCALE ?= 1
 GOMEMLIMIT  ?=
 GOGC        ?=
 RUN_ID      ?=
@@ -55,8 +61,9 @@ DSN := postgres://$(PGUSER):$(PGPASSWORD)@$(PGHOST):$(PGPORT)/$(PGDATABASE)?sslm
 
 export CONTAINER PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE
 
-.PHONY: all up down verify bench profile report hooks generate migrate migrate-down \
-        psql fmt lint test test-integration tidy-check gen-check clean help
+.PHONY: all up down verify bench bench-quick profile report hooks generate migrate \
+        migrate-down seed seed-verify golden psql fmt lint test test-integration \
+        tidy-check gen-check clean help
 
 .DEFAULT_GOAL := help
 
@@ -128,34 +135,47 @@ test-integration: ## Tests that need a live database
 # The measurement contract
 # ---------------------------------------------------------------------------
 
+seed: ## Build the dataset and write its fingerprint + frozen key set
+	@go run ./cmd/dblt-seed -dsn '$(DSN)' -scale $(SCALE) -seed $(SEED)
+
+seed-verify: ## Recompute the fingerprint and diff it against the committed one
+	@go run ./cmd/dblt-seed -dsn '$(DSN)' -verify
+
+golden: ## Rewrite the golden fixture from pgx-raw. Review the diff before committing.
+	@go run ./cmd/dblt-verify -dsn '$(DSN)' -update
+
 verify: ## Correctness gates. Nothing timed runs until these pass.
 	@$(MAKE) --no-print-directory lint
 	@$(MAKE) --no-print-directory test
 	@$(MAKE) --no-print-directory test-integration
+	@echo "==> seed fingerprint"
+	@go run ./cmd/dblt-seed -dsn '$(DSN)' -verify
+	@echo "==> golden fixture: every variant byte-identical"
+	@go run ./cmd/dblt-verify -dsn '$(DSN)'
 	@echo
-	@echo "verify: green — schema, enums, codegen freshness, and the live-database"
-	@echo "        drift gates. The golden-fixture gate (all variants byte-identical"
-	@echo "        on one fixture) arrives with the variants; until then bench refuses."
+	@echo "verify: green"
 
-bench: ## The clean timing pass -> results/<run-id>/
-	@scripts/refuse.sh bench \
-	  "BENCHMARK-STANDARD §7: bench must not run unless verify can pass, and the" \
-	  "golden-fixture gate does not exist yet. A number produced now would have" \
-	  "nothing asserting the variants agree — which is the only thing that makes" \
-	  "comparing them meaningful."
+bench: verify ## The clean timing pass -> results/<run-id>/
+	@go run ./cmd/dblt-bench -dsn '$(DSN)' -tier $(TIER) -reps $(REPS) -scale $(SCALE) \
+	  -seed $(SEED) -variants $(VARIANT) -suites $(SUITE) \
+	  -rate-scale $(RATE_SCALE) -window-scale $(WINDOW_SCALE) \
+	  -out results $(if $(RUN_ID),-run-id $(RUN_ID),)
+
+bench-quick: ## A fast, deliberately non-publishable run for development
+	@$(MAKE) --no-print-directory bench REPS=2 RATE_SCALE=0.5 WINDOW_SCALE=0.15 RUN_ID=quick
 
 profile: ## The instrumented pass -> profiles/<run-id>/
-	@scripts/refuse.sh profile "the harness lands in a later phase."
+	@scripts/refuse.sh profile "the instrumented pass lands with the statement counter."
 
-report: ## results/ -> reports/ + charts/. Offline: no network, no database.
-	@scripts/refuse.sh report "the report generator lands in a later phase."
+report: ## results/ -> reports/. Offline: no network, no database.
+	@go run ./cmd/report-generator -results results -out reports $(if $(RUN_ID),-run $(RUN_ID),)
 
-all: ## up -> verify -> bench -> profile -> report -> down
+all: ## up -> migrate -> seed -> verify -> bench -> report -> down
 	@$(MAKE) --no-print-directory up
 	@$(MAKE) --no-print-directory migrate
+	@$(MAKE) --no-print-directory seed
 	@$(MAKE) --no-print-directory verify
 	@$(MAKE) --no-print-directory bench
-	@$(MAKE) --no-print-directory profile
 	@$(MAKE) --no-print-directory report
 	@$(MAKE) --no-print-directory down
 

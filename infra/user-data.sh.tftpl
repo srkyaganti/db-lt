@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Bootstrap for the db-lt benchmark client. Run: ${run_id}
+set -euxo pipefail
+
+# The runaway-cost guard. The interval is computed by the operator from the planned
+# cell count rather than fixed: the methodology mandates this guard but assumes a
+# run shorter than it, and a fixed 90 minutes would kill the box a fifth of the way
+# through the full matrix.
+shutdown -h +${auto_shutdown_minutes}
+
+dnf -y update
+dnf -y install docker git jq
+
+systemctl enable --now docker
+
+# Pull by digest so the server under test is identical to the local tier's.
+docker pull '${postgres_image}'
+
+# Go, pinned. A toolchain change between sessions would be invisible in the numbers
+# and visible in env.json only if someone looked.
+GO_VERSION=1.26.2
+curl -fsSL "https://go.dev/dl/go$${GO_VERSION}.linux-amd64.tar.gz" -o /tmp/go.tgz
+rm -rf /usr/local/go && tar -C /usr/local -xzf /tmp/go.tgz
+echo 'export PATH=$PATH:/usr/local/go/bin' > /etc/profile.d/go.sh
+
+# cgroup v2 with the cpuset controller delegated, which the Tier L container needs
+# to be pinned to its four cores. Without this the cpuset silently does not apply
+# and the client and server share cores — the exact confound the split exists to
+# remove. dblt-preflight verifies it took effect rather than assuming.
+mkdir -p /sys/fs/cgroup/dblt
+echo '+cpuset +memory' > /sys/fs/cgroup/cgroup.subtree_control || true
+
+touch /var/lib/cloud/dblt-ready

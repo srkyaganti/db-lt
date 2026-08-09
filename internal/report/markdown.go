@@ -193,14 +193,21 @@ func Markdown(m *Model, command string) string {
 			w("| Difference | Isolates | Δ mean | 95%% CI | Verdict |\n")
 			w("|---|---|---:|---:|---|\n")
 			for _, r := range rows {
-				verdict := "—"
+				// Precedence matters. "Below the noise floor" is the strongest
+				// statement available — it means the instrument cannot resolve the
+				// difference at all — so it is never displaced by a secondary note.
+				// Notes are appended, not substituted.
+				var verdict string
 				switch {
-				case r.Note != "":
-					verdict = r.Note
 				case r.Delta.BelowNoiseFloor:
 					verdict = fmt.Sprintf("**below noise** (A/A = %.0f µs)", r.Delta.NoiseFloorNS/1000)
+				case r.SQLIdentical && r.Isolates == "query building and association strategy":
+					verdict = "**not attributable**"
 				default:
 					verdict = "reportable"
+				}
+				if r.Note != "" {
+					verdict += " — " + r.Note
 				}
 				delta := "below noise"
 				if !r.Delta.BelowNoiseFloor {
