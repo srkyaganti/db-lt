@@ -91,14 +91,19 @@ func run(dsn string, scale float64, seedVal uint64, fpPath, keysPath string, ver
 	if err != nil {
 		return err
 	}
-	fp.Seed = seedVal
-	fp.Scale = scale
-
 	if verifyOnly {
 		want, err := seed.LoadFingerprint(fpPath)
 		if err != nil {
 			return fmt.Errorf("read %s: %w", fpPath, err)
 		}
+		// Take the seed and scale from the committed fingerprint, not from the
+		// flags. The question -verify answers is "does this database hold the data
+		// the committed fingerprint describes", and the fingerprint is the thing
+		// that knows what scale it was made at. Stamping the flag defaults here
+		// made `make verify` fail with "scale: 1 vs 0.002" on a correctly seeded
+		// database — a false alarm on the gate that is supposed to catch real
+		// divergence, which is the worst kind.
+		fp.Seed, fp.Scale = want.Seed, want.Scale
 		diffs := fp.Diff(want)
 		if len(diffs) > 0 {
 			fmt.Fprintf(os.Stderr, "FINGERPRINT MISMATCH against %s:\n", fpPath)
@@ -111,6 +116,7 @@ func run(dsn string, scale float64, seedVal uint64, fpPath, keysPath string, ver
 		return nil
 	}
 
+	fp.Seed, fp.Scale = seedVal, scale
 	if err := fp.WriteFile(fpPath); err != nil {
 		return err
 	}
