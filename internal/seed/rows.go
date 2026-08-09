@@ -368,7 +368,25 @@ func genOrders(p Plan, seed uint64, emit func([]any) error) error {
 	}
 	for i := 1; i <= p.Orders; i++ {
 		placed := ts(i, p.Orders, r)
-		cust := int64(1 + r.IntN(p.Customers))
+
+		// Orders in the hot range reference customers in the hot range.
+		//
+		// Not cosmetic. Soft-deleted customers exist in the cold tail, and GORM's
+		// gorm.DeletedAt field makes Preload("Customer") append `deleted_at IS
+		// NULL` — so a hot order pointing at a deleted customer returns a populated
+		// customer through the LATERAL query and an empty one through Preload. The
+		// two are both correct for their own semantics, and comparing them would
+		// mean the correctness gate is comparing soft-delete conventions rather
+		// than library behaviour.
+		//
+		// It is also realistic: recent orders come from active accounts.
+		var cust int64
+		if i >= hotFloor(p.Orders) {
+			lo := int64(hotFloor(p.Customers))
+			cust = lo + int64(r.IntN(p.Customers-int(lo)+1))
+		} else {
+			cust = int64(1 + r.IntN(p.Customers))
+		}
 		addr := int64(1 + r.IntN(p.Addresses))
 
 		var coupon any

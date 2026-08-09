@@ -127,10 +127,15 @@ func Markdown(m *Model, command string) string {
 		type row struct {
 			label          string
 			p50, p95, mean float64
-			p99            *int64
-			ops            float64
-			errs           int
-			keptUp         bool
+			// p99 is averaged across repetitions like every other column. Taking
+			// one repetition's value produced p99 < p95 in the rendered table,
+			// which is arithmetically impossible and immediately tells a reader
+			// the columns are not comparable.
+			p99    float64
+			p99n   int
+			ops    float64
+			errs   int
+			keptUp bool
 		}
 		var rows []row
 		for _, label := range m.Labels {
@@ -147,7 +152,8 @@ func Markdown(m *Model, command string) string {
 				r.ops += c.ThroughputOps
 				r.errs += c.Errors
 				if c.Summary.P99NS != nil {
-					r.p99 = c.Summary.P99NS
+					r.p99 += float64(*c.Summary.P99NS)
+					r.p99n++
 				}
 				if !c.KeptUp {
 					r.keptUp = false
@@ -155,12 +161,15 @@ func Markdown(m *Model, command string) string {
 				n++
 			}
 			r.p50, r.p95, r.mean, r.ops = r.p50/n, r.p95/n, r.mean/n, r.ops/n
+			if r.p99n > 0 {
+				r.p99 /= float64(r.p99n)
+			}
 			rows = append(rows, r)
 		}
 		sort.Slice(rows, func(i, j int) bool { return rows[i].p50 < rows[j].p50 })
 		for _, r := range rows {
 			w("| %s | %.0f | %.0f | %s | %.0f | %.0f | %s | %s |\n",
-				labelWithRole(r.label), r.p50/1000, r.p95/1000, p99Cell(r.p99),
+				labelWithRole(r.label), r.p50/1000, r.p95/1000, p99Cell(r.p99, r.p99n),
 				r.mean/1000, r.ops, errCell(r.errs), tick(r.keptUp))
 		}
 		w("\n")
@@ -197,10 +206,25 @@ func Markdown(m *Model, command string) string {
 				// statement available — it means the instrument cannot resolve the
 				// difference at all — so it is never displaced by a secondary note.
 				// Notes are appended, not substituted.
+				// Three ways a delta can fail to be a finding, in order of how
+				// fundamental they are.
+				//
+				//   below noise      the instrument cannot resolve it at all
+				//   crosses zero     resolvable, but the interval includes no
+				//                    difference, so the sign is not established
+				//   not attributable resolvable and real, but both sides ran the
+				//                    same SQL, so it is not the layer it looks like
+				//
+				// "Reportable" is what is left. Leaving the middle case out was the
+				// gap that let a -13 µs delta with a ±23 µs interval print as a
+				// finding.
+				crossesZero := math.Abs(r.Delta.MeanDeltaNS) < r.Delta.CI95NS
 				var verdict string
 				switch {
 				case r.Delta.BelowNoiseFloor:
 					verdict = fmt.Sprintf("**below noise** (A/A = %.0f µs)", r.Delta.NoiseFloorNS/1000)
+				case crossesZero:
+					verdict = "**not significant** — the 95% interval includes zero"
 				case r.SQLIdentical && r.Isolates == "query building and association strategy":
 					verdict = "**not attributable**"
 				default:
@@ -272,11 +296,14 @@ func labelWithRole(l string) string {
 
 func suiteByID(id string) (suites.Suite, bool) { return suites.ByID(id) }
 
-func p99Cell(v *int64) string {
-	if v == nil {
+// p99Cell renders "n/a" when no repetition had enough samples. The threshold is
+// 1,000: below that a p99 is an artefact of the largest one or two observations,
+// and a reader has no way to tell that from a real tail.
+func p99Cell(sum float64, n int) string {
+	if n == 0 {
 		return "_n/a_"
 	}
-	return fmt.Sprintf("%.0f", float64(*v)/1000)
+	return fmt.Sprintf("%.0f", sum/1000)
 }
 
 func errCell(n int) string {
