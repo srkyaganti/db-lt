@@ -49,14 +49,19 @@ One list, no hedging. Each item ends with what it would take to remove.
     `env.json`. A different runtime version changes scheduling and therefore the
     harness floor.
 
-12. **The cloud tier has never been applied.** Every number in `results/` is Tier L.
-    The Terraform validates and is reviewed; it has not been provisioned.
+12. **No publishable cloud campaign yet.** A first walk exists (`results/aws-tierL`,
+    `results/aws-tierC`) at scale 0.1 / 3 reps / dirty tree — all
+    `publishable: false`. *Remove by:* scale 1, REPS≥10, clean tree, full windows.
 
-13. **The mixed suite models one read shape and one write shape.** A real service
+13. **Memory pressure, GC, and client CPU cost are not in the sample files.** Latency
+    and throughput alone cannot answer “will sqlc shrink my pod” or “who wins on a
+    co-located box.” *Remove by:* the harness work in [`docs/NEXT.md`](NEXT.md).
+
+14. **The mixed suite models one read shape and one write shape.** A real service
     has dozens, with a long tail of rare expensive ones. It also has no think time —
     a closed loop at zero think time is the harshest load pattern there is, and not
     what a browser-driven service looks like.
 
-14. **The macOS development runs are not publishable and are marked so.** Docker on
+15. **The macOS development runs are not publishable and are marked so.** Docker on
     macOS puts a VM between the client and the server, which inflates the floor. See
     `docs/TIERS.md`.

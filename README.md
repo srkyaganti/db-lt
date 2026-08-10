@@ -9,11 +9,10 @@ implementations**, not as a leaderboard, so each number has a name: this much is
 `database/sql`, this much is reflective row mapping, this much is GORM's per-call
 machinery, this much is the SQL GORM chose.
 
-> **Status.** The local tier runs end to end and produces real numbers for every
-> variant: `make up && make migrate && make seed && make verify && make bench && make report`.
-> The cloud tier is written and validates but has **never been applied** — nothing in
-> `results/` came from it. No run has been published yet, and this README will lead
-> with a headline finding when there is one rather than with a promise.
+> **Status.** Local and a first cloud walk (scale 0.1, 3 reps) produce real latency
+> numbers; both mark `publishable: false`. Memory, GC, and CPU cost are **not** in those
+> samples yet — see [`docs/NEXT.md`](docs/NEXT.md). Full scale-1 campaign and the unpinned
+> ladder are still open.
 
 ---
 
@@ -185,6 +184,7 @@ tax a four-statement path four times as hard as a one-statement path.
 | Pool pinning across `pgxpool` and `database/sql` | [`docs/POOLING.md`](docs/POOLING.md) |
 | The two rigs, and what could not be matched between them | [`docs/TIERS.md`](docs/TIERS.md) |
 | What this benchmark does not answer | [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) |
+| **Next steps — memory, GC, CPU, series roadmap** | [`docs/NEXT.md`](docs/NEXT.md) |
 | The mixed API suite, and why worker count is not concurrency | [`docs/CONCURRENCY.md`](docs/CONCURRENCY.md) |
 | The planning record, including the adversarial review | [`docs/design/`](docs/design/) |
 

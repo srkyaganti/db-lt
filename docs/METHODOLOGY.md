@@ -23,6 +23,7 @@ database benchmark rather than general:
 | Pool pinning across `pgxpool` and `database/sql` | `docs/POOLING.md` |
 | Predictions committed before the first run | `docs/PREREGISTRATION.md` |
 | What this benchmark does not answer | `docs/LIMITATIONS.md` |
+| Next: memory, GC, CPU, series roadmap | `docs/NEXT.md` |
 | The planning record, including the adversarial review | `docs/design/` |
 
 ---
